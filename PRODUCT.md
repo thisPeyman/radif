@@ -409,9 +409,10 @@ The current trust limits are equally important:
   and product-image backups; deployment documentation also covers manual
   off-site download and restore procedures.
 - Admin accounts are created or reset with a seed command.
-- A basic all-time shop report summarizes status counts, confirmed order value,
-  confirmed average value, and top confirmed products. It is status-derived,
-  not an accounting or reconciliation report.
+- A monthly shop report summarizes confirmed order value and average, order
+  outcomes, previous-month changes, and top confirmed products. Orders belong
+  to their Radif registration month; the report is status-derived, not an
+  accounting or reconciliation report.
 - Shop creation, name/logo branding, activation, and admin-shop assignments
   currently require direct database provisioning outside the product UI. The
   deployment runbook contains current provisioning SQL. Assigned
