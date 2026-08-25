@@ -40,7 +40,21 @@ func normalizePaymentCardNumber(value string) (string, bool) {
 		}
 	}
 	number := normalizeDigits(value)
-	return number, len(number) == 16
+	if len(number) != 16 {
+		return number, false
+	}
+	sum := 0
+	for i, digit := range number {
+		value := int(digit - '0')
+		if i%2 == 0 {
+			value *= 2
+			if value > 9 {
+				value -= 9
+			}
+		}
+		sum += value
+	}
+	return number, sum%10 == 0
 }
 
 func normalizeIBAN(value string) (string, bool) {
@@ -74,6 +88,13 @@ func normalizeIBAN(value string) (string, bool) {
 			return "", false
 		}
 	}
+	remainder := 0
+	for _, digit := range iban[4:] + "1827" + iban[2:4] {
+		remainder = (remainder*10 + int(digit-'0')) % 97
+	}
+	if remainder != 1 {
+		return "", false
+	}
 	return iban, true
 }
 
@@ -97,10 +118,10 @@ func createPaymentCard(db *gorm.DB) echo.HandlerFunc {
 		iban, validIBAN := normalizeIBAN(input.IBAN)
 		instructions := strings.TrimSpace(input.PaymentInstructions)
 		if !validCardNumber {
-			return echo.NewHTTPError(http.StatusBadRequest, "شماره کارت باید ۱۶ رقم باشد.")
+			return echo.NewHTTPError(http.StatusBadRequest, "شماره کارت باید ۱۶ رقم معتبر باشد.")
 		}
 		if !validIBAN {
-			return echo.NewHTTPError(http.StatusBadRequest, "شماره شبا باید با IR شروع شود و ۲۴ رقم داشته باشد.")
+			return echo.NewHTTPError(http.StatusBadRequest, "شماره شبا معتبر نیست.")
 		}
 		if !validPaymentInstructions(instructions) {
 			return echo.NewHTTPError(http.StatusBadRequest, "توضیحات پرداخت باید بین ۱ تا ۱۰۰۰ نویسه باشد.")
@@ -155,7 +176,7 @@ func updatePaymentCard(db *gorm.DB) echo.HandlerFunc {
 			var valid bool
 			iban, valid = normalizeIBAN(*input.IBAN)
 			if !valid {
-				return echo.NewHTTPError(http.StatusBadRequest, "شماره شبا باید با IR شروع شود و ۲۴ رقم داشته باشد.")
+				return echo.NewHTTPError(http.StatusBadRequest, "شماره شبا معتبر نیست.")
 			}
 		}
 		shop := c.Get(shopContextKey).(*Shop)

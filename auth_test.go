@@ -397,7 +397,7 @@ func TestManageShopPaymentCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := fmt.Sprintf("/api/shops/%d/payment-cards", shop.ID)
-	body := `{"cardNumber":"۵۰۲۲ ۲۹۱۰ ۱۲۳۴ ۵۶۷۸","iban":"ir82 0540 1026 8002 0817 9090 02","paymentInstructions":" به نام حساب دوم "}`
+	body := `{"cardNumber":"۵۰۲۲ ۲۹۱۰ ۱۲۳۴ ۵۶۷۲","iban":"ir82 0540 1026 8002 0817 9090 02","paymentInstructions":" به نام حساب دوم "}`
 	if response := request(e, http.MethodPost, path, body, "https://wrong.test", cookie); response.Code != http.StatusForbidden {
 		t.Fatalf("wrong-origin card add returned %d", response.Code)
 	}
@@ -405,7 +405,7 @@ func TestManageShopPaymentCards(t *testing.T) {
 		t.Fatalf("card number with text returned %d: %s", response.Code, response.Body.String())
 	}
 	response := request(e, http.MethodPost, path, body, testOrigin, cookie)
-	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), `"cardNumber":"5022291012345678"`) || !strings.Contains(response.Body.String(), `"iban":"IR820540102680020817909002"`) || !strings.Contains(response.Body.String(), `"active":false`) {
+	if response.Code != http.StatusCreated || !strings.Contains(response.Body.String(), `"cardNumber":"5022291012345672"`) || !strings.Contains(response.Body.String(), `"iban":"IR820540102680020817909002"`) || !strings.Contains(response.Body.String(), `"active":false`) {
 		t.Fatalf("card add returned %d: %s", response.Code, response.Body.String())
 	}
 	var card paymentCardResponse
@@ -438,15 +438,15 @@ func TestManageShopPaymentCards(t *testing.T) {
 	if err := db.First(&shop, shop.ID).Error; err != nil || shop.PaymentCardNumber != card.CardNumber || shop.PaymentIBAN != "IR820540102680020817909002" || shop.PaymentInstructions != "توضیحات ویرایش‌شده" {
 		t.Fatalf("active shop payment profile = %#v, error %v", shop, err)
 	}
-	response = request(e, http.MethodPatch, cardPath, `{"iban":"IR110000000000000000000000","paymentInstructions":"توضیحات آینده"}`, testOrigin, cookie)
+	response = request(e, http.MethodPatch, cardPath, `{"iban":"IR490000000000000000000000","paymentInstructions":"توضیحات آینده"}`, testOrigin, cookie)
 	if response.Code != http.StatusOK {
 		t.Fatalf("active card edit returned %d: %s", response.Code, response.Body.String())
 	}
-	if err := db.First(&shop, shop.ID).Error; err != nil || shop.PaymentIBAN != "IR110000000000000000000000" || shop.PaymentInstructions != "توضیحات آینده" {
+	if err := db.First(&shop, shop.ID).Error; err != nil || shop.PaymentIBAN != "IR490000000000000000000000" || shop.PaymentInstructions != "توضیحات آینده" {
 		t.Fatalf("active instructions were not projected to shop: %#v, error %v", shop, err)
 	}
 	meResponse := request(e, http.MethodGet, "/api/me", "", "", cookie)
-	if meResponse.Code != http.StatusOK || !strings.Contains(meResponse.Body.String(), `"cardNumber":"5022291012345678","iban":"IR110000000000000000000000","paymentInstructions":"توضیحات آینده","active":true`) {
+	if meResponse.Code != http.StatusOK || !strings.Contains(meResponse.Body.String(), `"cardNumber":"5022291012345672","iban":"IR490000000000000000000000","paymentInstructions":"توضیحات آینده","active":true`) {
 		t.Fatalf("me did not include active payment card: %s", meResponse.Body.String())
 	}
 	response = request(e, http.MethodPatch, cardPath, `{"iban":"","paymentInstructions":"توضیحات آینده"}`, testOrigin, cookie)
@@ -468,6 +468,7 @@ func TestNormalizeIBAN(t *testing.T) {
 		{"  ", "", true},
 		{"ir82 0540-1026 8002 0817 9090 02", "IR820540102680020817909002", true},
 		{"IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲", "IR820540102680020817909002", true},
+		{"IR110000000000000000000000", "", false},
 		{"820540102680020817909002", "", false},
 		{"IR82054010268002081790900", "", false},
 		{"IR82054010268002081790900X", "", false},
@@ -475,6 +476,24 @@ func TestNormalizeIBAN(t *testing.T) {
 		got, valid := normalizeIBAN(test.input)
 		if got != test.want || valid != test.valid {
 			t.Errorf("normalizeIBAN(%q) = %q, %v; want %q, %v", test.input, got, valid, test.want, test.valid)
+		}
+	}
+}
+
+func TestNormalizePaymentCardNumber(t *testing.T) {
+	for _, test := range []struct {
+		input string
+		want  string
+		valid bool
+	}{
+		{"۵۰۲۲ ۲۹۱۰ ۱۲۳۴ ۵۶۷۲", "5022291012345672", true},
+		{"5022-2910-1234-5678", "5022291012345678", false},
+		{"502229101234567", "502229101234567", false},
+		{"card 5022291012345672", "", false},
+	} {
+		got, valid := normalizePaymentCardNumber(test.input)
+		if got != test.want || valid != test.valid {
+			t.Errorf("normalizePaymentCardNumber(%q) = %q, %v; want %q, %v", test.input, got, valid, test.want, test.valid)
 		}
 	}
 }
