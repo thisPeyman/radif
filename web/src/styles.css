@@ -92,6 +92,23 @@ button:disabled {
   text-decoration: none;
 }
 
+.landing-header-nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.landing-header-link {
+  color: rgb(24 59 78 / 72%);
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.landing-header-link:hover {
+  color: #287266;
+}
+
 .landing-login {
   display: inline-flex;
   min-height: 2.75rem;
@@ -629,6 +646,178 @@ button:disabled {
   color: #fff;
 }
 
+.landing-pricing {
+  scroll-margin-top: 1rem;
+  border-top: 1px solid #d5e2e4;
+  background: #fff;
+}
+
+.landing-pricing .landing-section-heading {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.landing-plans {
+  display: grid;
+  max-width: 58rem;
+  gap: 1.25rem;
+  margin: 3rem auto 0;
+}
+
+.landing-plan-card {
+  position: relative;
+  display: flex;
+  min-height: 30rem;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #cbdadd;
+  border-radius: 2rem 2rem 0.75rem 0.75rem;
+  padding: clamp(1.4rem, 4vw, 2rem);
+}
+
+.landing-plan-card-base {
+  border-color: #183b4e;
+  background-color: #183b4e;
+  background-image: linear-gradient(rgb(228 238 240 / 6%) 1px, transparent 1px);
+  background-size: 100% 2.5rem;
+  color: #f7f9f8;
+  box-shadow: 0 24px 55px rgb(24 59 78 / 20%);
+}
+
+.landing-plan-card-base::after,
+.landing-plan-card-pro::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.4rem;
+  background: #e9a928;
+  content: "";
+}
+
+.landing-plan-card-pro {
+  background: #f7f9f8;
+}
+
+.landing-plan-card-pro::after {
+  background: #cbdadd;
+}
+
+.landing-plan-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.landing-plan-heading small {
+  color: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  opacity: 0.62;
+}
+
+.landing-plan-heading h3 {
+  margin-top: 0.25rem;
+  font-size: 1.65rem;
+  font-weight: 950;
+}
+
+.landing-plan-heading > span {
+  border-radius: 999px;
+  background: #e9a928;
+  padding: 0.35rem 0.65rem;
+  color: #183b4e;
+  font-size: 0.68rem;
+  font-weight: 950;
+  white-space: nowrap;
+}
+
+.landing-plan-card-pro .landing-plan-heading > span {
+  background: #e4eef0;
+}
+
+.landing-plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.65rem;
+  margin-top: 2rem;
+}
+
+.landing-plan-price strong {
+  font-size: clamp(2.1rem, 5vw, 3rem);
+  font-weight: 950;
+  letter-spacing: -0.04em;
+}
+
+.landing-plan-price span {
+  font-size: 0.75rem;
+  font-weight: 800;
+  opacity: 0.65;
+}
+
+.landing-plan-card ul {
+  display: grid;
+  gap: 1rem;
+  margin: 2rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-plan-card li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.8;
+}
+
+.landing-plan-card li svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e9a928;
+  padding: 0.18rem;
+  color: #183b4e;
+}
+
+.landing-plan-future {
+  margin-block: 2rem;
+  color: rgb(24 59 78 / 66%);
+  font-size: 0.9rem;
+  line-height: 2;
+}
+
+.landing-plan-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 3.35rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: auto;
+  border: 0;
+  border-radius: 1rem;
+  background: #e9a928;
+  padding-inline: 1.25rem;
+  color: #183b4e;
+  font: inherit;
+  font-weight: 950;
+  text-decoration: none;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.landing-plan-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgb(3 20 29 / 18%);
+}
+
+.landing-plan-button:disabled {
+  cursor: not-allowed;
+  background: #e4eef0;
+  color: rgb(24 59 78 / 52%);
+}
+
 .landing-cta {
   display: grid;
   width: min(calc(100% - 2.5rem), 1040px);
@@ -760,6 +949,10 @@ button:disabled {
     grid-template-columns: minmax(22rem, 0.9fr) minmax(0, 1.1fr);
   }
 
+  .landing-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .landing-cta {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -827,6 +1020,10 @@ button:disabled {
   }
 
   .landing-pilot-button {
+    transition: none;
+  }
+
+  .landing-plan-button {
     transition: none;
   }
 }

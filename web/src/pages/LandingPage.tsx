@@ -7,7 +7,10 @@ export default function LandingPage() {
     <div className="landing-page text-ink">
       <header className="landing-header">
         <NavLink className="landing-brand" to="/" aria-label="ردیف، صفحه اصلی"><Brand /></NavLink>
-        <NavLink className="landing-login" to="/login">ورود کاربران</NavLink>
+        <nav className="landing-header-nav" aria-label="راهبری صفحه">
+          <a className="landing-header-link" href="#pricing">تعرفه‌ها</a>
+          <NavLink className="landing-login" to="/login">ورود کاربران</NavLink>
+        </nav>
       </header>
 
       <main>
@@ -134,11 +137,45 @@ export default function LandingPage() {
           </div>
         </section>
 
+        <section id="pricing" className="landing-section landing-pricing">
+          <div className="landing-section-heading">
+            <p className="landing-eyebrow">تعرفه روشن، شروع بی‌دردسر</p>
+            <h2>ساده شروع کن، منظم ادامه بده.</h2>
+            <p>۱۴ روز رایگان امتحان کن. اگر ردیف به کارت آمد، با پلن پایه ادامه بده.</p>
+          </div>
+          <div className="landing-plans">
+            <article className="landing-plan-card landing-plan-card-base">
+              <div className="landing-plan-heading">
+                <div><small>برای فروشگاه‌های کوچک</small><h3>پایه</h3></div>
+                <span>انتخاب فعلی</span>
+              </div>
+              <p className="landing-plan-price"><strong>۳۹۰٬۰۰۰</strong><span>تومان / ماه</span></p>
+              <ul>
+                <li><Check aria-hidden="true" />ثبت محصول و سفارش بدون محدودیت</li>
+                <li><Check aria-hidden="true" />لینک سفارش بدون نیاز به حساب مشتری</li>
+                <li><Check aria-hidden="true" />مدیریت رسید، وضعیت و کد رهگیری</li>
+                <li><Check aria-hidden="true" />گزارش ماهانه فروشگاه</li>
+              </ul>
+              <NavLink className="landing-plan-button" to="/login">شروع رایگان ۱۴ روزه</NavLink>
+            </article>
+
+            <article className="landing-plan-card landing-plan-card-pro">
+              <div className="landing-plan-heading">
+                <div><small>برای فروشگاه‌های پرحجم‌تر</small><h3>حرفه‌ای</h3></div>
+                <span>به‌زودی</span>
+              </div>
+              <p className="landing-plan-price"><strong>۶۹۰٬۰۰۰</strong><span>تومان / ماه</span></p>
+              <p className="landing-plan-future">پلن بعدی ردیف برای زمانی است که فروشگاه و تیم بزرگ‌تر می‌شوند. جزئیات همراه با عرضه اعلام می‌شود.</p>
+              <button className="landing-plan-button" type="button" disabled>به‌زودی</button>
+            </article>
+          </div>
+        </section>
+
         <section className="landing-cta">
           <div>
             <p className="landing-eyebrow">شروع با سفارش واقعی</p>
             <h2>۱۴ روز، فروشگاهت را با ردیف بچرخان.</h2>
-            <p>محصول‌ها را ثبت کن، اولین سفارش را بساز و ببین چقدر از رفت‌وبرگشت میان پیام‌ها کم می‌شود.</p>
+            <p>محصول‌ها را ثبت کن و اولین سفارش را بساز. بعد از دوره آزمایشی، پلن پایه ماهانه ۳۹۰٬۰۰۰ تومان است.</p>
           </div>
           <div className="landing-cta-action">
             <NavLink className="landing-pilot-button" to="/login">شروع رایگان ۱۴ روزه</NavLink>
