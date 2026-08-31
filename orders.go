@@ -618,6 +618,68 @@ func listOrders(db *gorm.DB) echo.HandlerFunc {
 	}
 }
 
+func workQueue(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		shop := c.Get(shopContextKey).(*Shop)
+		admin := c.Get(adminContextKey).(*Admin)
+		today := time.Now().In(iranTime).Format("2006-01-02")
+		var orders []Order
+		if err := db.Preload("Items.Product").Where(`shop_id = ? AND (
+			(initial_payment_amount IS NOT NULL AND final_payment_requested_at IS NOT NULL AND final_receipt_file_path <> '' AND final_payment_confirmed_at IS NULL AND status <> 'cancelled') OR
+			status = ? OR
+			(status IN ? AND estimated_delivery_date <= ?)
+		)`, shop.ID, waitingPaymentStatus, []string{"paid", "preparing"}, today).Find(&orders).Error; err != nil {
+			return err
+		}
+		type queueItem struct {
+			ID                    uint   `json:"id"`
+			OrderCode             string `json:"orderCode"`
+			ProductSummary        string `json:"productSummary"`
+			CustomerFullName      string `json:"customerFullName,omitempty"`
+			Status                string `json:"status"`
+			EstimatedDeliveryDate string `json:"estimatedDeliveryDate"`
+			Action                string `json:"action"`
+			priority              int
+		}
+		items := make([]queueItem, 0, len(orders))
+		for _, order := range orders {
+			item := queueItem{ID: order.ID, OrderCode: fmt.Sprintf("#%d", order.ID), CustomerFullName: order.CustomerFullName, Status: order.Status, EstimatedDeliveryDate: order.EstimatedDeliveryDate}
+			if len(order.Items) > 0 {
+				item.ProductSummary = order.Items[0].Product.Name
+				if len(order.Items) > 1 {
+					item.ProductSummary += fmt.Sprintf(" و %d محصول دیگر", len(order.Items)-1)
+				}
+			} else {
+				item.ProductSummary = "سفارش بدون محصول"
+			}
+			switch {
+			case order.InitialPaymentAmount != nil && order.FinalPaymentRequestedAt != nil && order.FinalReceiptFilePath != "" && order.FinalPaymentConfirmedAt == nil && order.Status != "cancelled":
+				item.Action, item.priority = "review_final_payment", 0
+			case order.Status == waitingPaymentStatus:
+				item.Action, item.priority = "review_initial_payment", 1
+			case order.Status == "paid":
+				item.Action, item.priority = "start_preparing", 2
+			case order.Status == "preparing":
+				item.Action, item.priority = "ship_order", 2
+			default:
+				continue
+			}
+			items = append(items, item)
+		}
+		sort.Slice(items, func(i, j int) bool {
+			if items[i].priority != items[j].priority {
+				return items[i].priority < items[j].priority
+			}
+			if items[i].EstimatedDeliveryDate != items[j].EstimatedDeliveryDate {
+				return items[i].EstimatedDeliveryDate < items[j].EstimatedDeliveryDate
+			}
+			return items[i].ID < items[j].ID
+		})
+		observeAdminShopView(db, c, "admin_work_queue_viewed", admin.ID, shop.ID)
+		return c.JSON(http.StatusOK, map[string]any{"items": items})
+	}
+}
+
 func getOrder(db *gorm.DB, cfg config) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		orderID, err := strconv.ParseUint(c.Param("orderID"), 10, 64)

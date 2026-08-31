@@ -120,6 +120,16 @@ export type OrderSummary = {
   updatedAt: string;
 };
 
+export type WorkQueueItem = {
+  id: number;
+  orderCode: string;
+  productSummary: string;
+  customerFullName?: string;
+  status: string;
+  estimatedDeliveryDate: string;
+  action: "review_final_payment" | "review_initial_payment" | "start_preparing" | "ship_order";
+};
+
 export type AdminOrder = {
   id: number;
   orderCode: string;

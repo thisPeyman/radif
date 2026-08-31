@@ -58,7 +58,7 @@ export default function App() {
       </Suspense>
     );
   }
-  if (location.pathname === "/login") return <Navigate to="/orders/new" replace />;
+  if (location.pathname === "/login") return <Navigate to="/work" replace />;
   return (
     <Suspense fallback={<LoadingScreen />}>
       <AdminApp

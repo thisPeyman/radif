@@ -144,6 +144,7 @@ func newServer(db *gorm.DB, cfg config) *echo.Echo {
 	e.GET("/api/product-images/:file", getProductImage(cfg))
 	e.GET("/api/shops/:shopID/products", products(db), requireAdmin(db, cfg), requireShopAccess(db))
 	e.GET("/api/shops/:shopID/report", shopReport(db), requireAdmin(db, cfg), requireShopAccess(db))
+	e.GET("/api/shops/:shopID/work-queue", workQueue(db), requireAdmin(db, cfg), requireShopAccess(db))
 	e.PATCH("/api/shops/:shopID/logo", updateShopLogo(db, cfg), requireAdmin(db, cfg), requireShopAccess(db), requireActiveShop, origin)
 	e.PATCH("/api/shops/:shopID/support", updateShopSupport(db), requireAdmin(db, cfg), requireShopAccess(db), requireActiveShop, origin)
 	e.POST("/api/shops/:shopID/pilot-events", recordAdminPilotEvent(db), requireAdmin(db, cfg), requireShopAccess(db), origin)

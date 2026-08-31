@@ -2,7 +2,7 @@
 
 > Current product truth for product planning and AI conversations.
 >
-> Last reviewed against the implemented application: 2026-08-19.
+> Last reviewed against the implemented application: 2026-08-31.
 >
 > The older `instagram_order_mvp_product_document_en.md` and `MVP_PLAN.md`
 > explain the original intent, but they also contain planned or outdated
@@ -77,11 +77,12 @@ in-app browser. They need to:
 - Know that the order was registered.
 - Revisit the same link for fulfillment status and a tracking code.
 
-### Pilot Operator
+### Platform Operator
 
-A technical or business operator provisions admin accounts and shops, deploys
-the application, and protects the database and uploaded media. This is a manual
-pilot role, not a self-service product experience.
+A technical or business operator deploys the application, activates paid
+access, provisions legacy or multi-shop arrangements when needed, and protects
+the database and uploaded media. New single-shop operators can register and
+start a trial without this manual setup.
 
 ## 4. End-To-End Journey
 
@@ -113,14 +114,18 @@ Everything in this section is implemented today.
 | --- | --- | --- |
 | Persian landing page | Explains the post-DM workflow with example order and dashboard visuals. | Helps a shop understand the narrow value proposition without presenting Radif as a full e-commerce platform. |
 | Three-step explanation | Describes agreeing in DMs, creating and sending a link, and managing the order in one place. | Makes the behavior change feel small and compatible with the shop's current sales style. |
-| Limited pilot call to action | Offers a 14-day pilot through a WhatsApp link. | Supports hands-on pilot recruitment before building self-service onboarding or billing. |
-| Admin login entry | Existing operators can move from the landing page to the private application. | Keeps acquisition and daily operations in one product while protecting shop data. |
+| Self-service trial call to action | Sends a shop operator to mobile signup and a 14-day trial. | Lets a shop test Radif with real orders without manual provisioning. |
+| Public pricing | Advertises the current Base plan at 390,000 toman per month after the trial and a future Pro plan at 690,000 toman per month. Pro cannot be selected or purchased. | Sets a concrete willingness-to-pay expectation while keeping the unshipped plan visibly separate. |
+| Login entry | Existing operators can move from the landing page to the private application using a mobile number or legacy username. | Keeps acquisition and daily operations in one product while protecting shop data. |
 
 ### 5.2 Admin Access And Shop Context
 
 | Feature | Current behavior | Product reason |
 | --- | --- | --- |
-| Admin login | Seeded operators sign in with a login and password. Failed attempts are throttled. | Protects customer details, receipts, and internal notes without adding a complex onboarding system. |
+| Operator identification and login | Operators start with an Iranian mobile number or a legacy username, then sign in with a password. Failed attempts are throttled. | Supports self-service accounts without removing provisioned pilot accounts. |
+| Mobile signup | An unknown valid Iranian mobile receives a six-digit SMS code, chooses a password of at least eight characters, and is signed in after verification. Codes expire after five minutes, allow at most five attempts, and cannot be requested more than once per minute. | Verifies control of the mobile number while keeping signup short. |
+| Mobile password reset | A mobile-based operator can request an SMS code, choose a new password, and continue in a new session. Legacy username-only accounts have no self-service reset. | Provides recovery for self-service accounts without platform-operator intervention. |
+| First-shop setup | A newly registered mobile operator creates one shop with a required name, valid card, payment instructions, optional Instagram username and IBAN, and receives a 14-day trial. | Makes the first useful workspace self-service while avoiding a broader organization system. |
 | Persistent session | A secure server-backed session keeps the operator signed in until logout or expiry. | Reduces repeated login friction for a tool expected to be used throughout the working day. |
 | Session recovery | Protected screens check the current session and return expired users to login. | Prevents operators from interacting with stale private screens. |
 | Shop-scoped access | An admin sees only shops assigned to them and only those shops' products, orders, and receipts. | Prevents accidental or unauthorized data exposure between businesses. |
@@ -128,8 +133,10 @@ Everything in this section is implemented today.
 | Shared shop access | More than one admin can technically be assigned to the same shop. | Allows basic collaboration even though role and team-management screens do not exist yet. |
 | Persistent shop identity | The active shop remains visible in the application header and is repeated during order creation. | Reduces wrong-shop order creation, especially for multi-page operators. |
 | Account summary and logout | Shows the operator's name, login, accessible-shop count, and a logout action. | Provides identity confirmation and safe session termination alongside the limited shop settings. |
+| Trial and access state | Shows trial days remaining, paid-through access, or an inactive notice. Expired shops keep authenticated reads and public customer links, but private mutations are blocked until manual WhatsApp activation. Existing grandfathered shops remain active. | Preserves access to existing records while enforcing payment without locking customers out of their order links. |
+| Shop logo | An assigned operator can crop and replace a square shop logo, which appears in the app header and public order link. | Gives customers a recognizable shop identity without a full branding system. |
 | Shop communication settings | An assigned operator can configure the shop's Instagram and WhatsApp contacts, choose which one appears on public orders, and customize the order-sharing message. | Makes the customer handoff and support path adjustable without requiring technical provisioning for routine text and contact changes. |
-| Payment-card settings | An assigned operator can add multiple 16-digit cards with an optional IBAN, edit their payment instructions and IBAN, and choose the active card for future orders. Card numbers cannot currently be edited or deleted. | Supports changing payment destinations without changing old orders or requiring direct database work. |
+| Payment-card settings | An assigned operator can add multiple checksum-valid 16-digit cards with an optional checksum-valid Iranian IBAN, edit their payment instructions and IBAN, and choose the active card for future orders. Card numbers cannot currently be edited or deleted. | Supports changing payment destinations without changing old orders or requiring direct database work. |
 
 ### 5.3 Product Catalog For Order Entry
 
@@ -151,7 +158,7 @@ not browse it and cannot build carts themselves.
 | --- | --- | --- |
 | Multi-product selection | The operator selects up to 50 distinct active products and quantities from 1 to 99. | Supports realistic Instagram sales without requiring a cart or full checkout system. |
 | Automatic total | The interface calculates the total from product prices and quantities. | Removes repetitive arithmetic and speeds up repeat orders. |
-| Editable amount | The operator may override the calculated total with a positive toman amount. | Supports negotiated prices and one-off adjustments common in DM sales without building discounts or promotions. |
+| Editable amount and basic discount | The operator may override the calculated total with a positive toman amount. When it is below the catalog total, Radif stores the original amount and shows the discount and final payable amount to the customer. | Supports negotiated prices and simple one-off discounts without coupons or promotion rules. |
 | Optional split payment | For a new order, the operator may enter an initial amount below the total; Radif derives and clearly shows the exact remainder. Existing and imported orders stay single-payment. | Supports shops that collect part of the price before preparation and the remainder before dispatch without adding a general installment engine. |
 | Estimated delivery date | A required Persian-friendly date is visible to both operator and customer. The UI allows today through roughly two years ahead and offers working-day shortcuts; the API requires today or later. | Creates a concrete fulfillment expectation and powers urgency-based order triage. |
 | Sales channel and conversation reference | Every order records Instagram, WhatsApp, Telegram, Bale, or another sales channel. An optional free-text reference preserves a lightweight clue for finding the original conversation. | Supports sales beyond Instagram without requiring customer or conversation records. |
@@ -186,7 +193,7 @@ already marked as submitted, the public link is immediately a status page.
 | Feature | Current behavior | Product reason |
 | --- | --- | --- |
 | One active high-entropy link per order | Anyone possessing the current `/o/:token` can open that order's public experience without an account. | Removes registration, password, SMS, and installation friction from a one-time purchase workflow. |
-| Order-specific context | The link shows shop identity, products, quantities, total, delivery estimate, current status, and payment instructions. | Builds trust and prevents the customer from submitting information to an ambiguous generic form. |
+| Order-specific context | The link shows shop identity and logo, products, quantities, total, any basic discount, delivery estimate, current status, and payment instructions. | Builds trust and prevents the customer from submitting information to an ambiguous generic form. |
 | Reusable status destination | The same link changes from an information form into a status page after submission. | Gives the customer one durable place to check progress and reduces support messages. |
 | Continued access | The link has no expiry and continues to work after completion or cancellation unless an operator rotates it. | Keeps the pilot experience simple and ensures old customers can revisit their status while providing recovery for a leaked link. |
 | Operator rotation | An assigned operator can replace the current link from the order record; the previous token stops working immediately. | Provides a focused recovery action without customer accounts or a token-management system. |
@@ -347,12 +354,16 @@ accidentally during feature work:
 12. The UI remains Persian, RTL, mobile-first, and usable at roughly 320-480px.
 13. PostgreSQL, receipts, and product images form one operational data set and
     must be backed up and restored together.
+14. Expired shops retain private reads and working customer links, while every
+    private mutation remains behind the shared active-subscription guard.
 
 ## 7. Important Data Behaviors
 
 - Money is stored and shown as positive integer toman amounts.
 - Each order item snapshots its unit price at creation.
-- The order's total can intentionally differ from the sum of item prices.
+- The order's total can intentionally differ from the sum of item prices. For a
+  normal order priced below that sum, the original amount is stored so the
+  public page can present the discount; imports do not calculate this field.
 - Each order snapshots the active payment card number, optional IBAN, and
   instructions, so changing shop payment settings affects only future orders.
 - A final-payment request takes a second payment snapshot for the remainder.
@@ -374,6 +385,8 @@ and payment evidence.
 Current protections include:
 
 - Hashed admin passwords and opaque database-backed sessions.
+- Purpose-scoped, expiring, attempt-limited SMS challenges for mobile signup
+  and password reset.
 - HTTP-only, same-site cookies with secure-cookie support for HTTPS.
 - Login failure throttling.
 - Exact-origin checks on state-changing requests.
@@ -391,8 +404,8 @@ The current trust limits are equally important:
 - The public response includes the customer's full name after submission.
 - Links have no expiry or disable action; rotation is the emergency recovery
   control.
-- There is no MFA, password recovery, session-management screen, audit log,
-  application-level field encryption, or customer deletion workflow.
+- There is no MFA, password-change screen, session-management screen, audit
+  log, application-level field encryption, or customer deletion workflow.
 - Login throttling and uploaded files assume a small, single-instance pilot.
 
 ## 9. Operational Capabilities
@@ -408,16 +421,15 @@ The current trust limits are equally important:
 - A nightly same-host job coordinates PostgreSQL dumps with append-only receipt
   and product-image backups; deployment documentation also covers manual
   off-site download and restore procedures.
-- Admin accounts are created or reset with a seed command.
+- Mobile operators can self-register and reset their password; the seed command
+  remains for creating or resetting legacy username-based admins.
 - A monthly shop report summarizes confirmed order value and average, order
   outcomes, previous-month changes, and top confirmed products. Orders belong
   to their Radif registration month; the report is status-derived, not an
   accounting or reconciliation report.
-- Shop creation, name/logo branding, activation, and admin-shop assignments
-  currently require direct database provisioning outside the product UI. The
-  deployment runbook contains current provisioning SQL. Assigned
-  operators manage payment cards, support contacts, and sharing-message settings
-  from the Account screen.
+- A new mobile operator can create one trial shop and manage its logo, payment
+  cards, support contacts, and sharing-message settings. Paid activation,
+  additional shops, shop renaming, and admin-shop assignments remain manual.
 
 These choices keep the pilot inexpensive and understandable, but they are not
 a horizontally scalable SaaS architecture.
@@ -432,7 +444,8 @@ describe them as partially shipped.
 - No public storefront, product browsing, customer cart, or checkout.
 - No direct Instagram API, DM ingestion, chatbot, or automatic message sending.
 - No inventory, stock reservation, variants, SKU system, categories, bundles,
-  discounts, coupons, or product galleries.
+  coupon codes, promotion rules, or product galleries. A normal order can show
+  a basic discount when its entered total is below catalog price.
 - No ad-hoc order line item that is not already an active product.
 
 These are excluded because Radif currently organizes a sale after agreement;
@@ -440,14 +453,17 @@ it does not create or automate the sale.
 
 ### Accounts And Shops
 
-- No public registration or self-service trial activation.
-- No admin invitation, role, permission, team, password-change, or recovery UI.
-- No shop creation, name/logo branding, activation, or assignment UI. Payment
-  cards, support contacts, and sharing-message text are operator-managed.
-- No billing, subscription, or organization model.
+- No admin invitation, role, permission, team, or password-change UI. Mobile
+  accounts have SMS password recovery; legacy username-only accounts do not.
+- No self-service additional shop, shop rename, paid activation, or assignment
+  UI. First-shop creation and logo branding are self-service.
+- No in-app checkout, recurring payment collection, invoice management, plan
+  switching, or organization model. The Base price is advertised and access
+  dates are enforced, but paid activation is manual; Pro is only a coming-soon
+  landing-page offer.
 
-These remain manual so the pilot can validate workflow value before investing
-in SaaS onboarding and account administration.
+These limits keep account administration and monetization small while the
+product validates workflow value.
 
 ### Payments And Customer Changes
 
@@ -461,7 +477,8 @@ reliable proof and no financial integration exists.
 
 ### Fulfillment And Communication
 
-- No SMS, email, Telegram, push notification, or reminder system.
+- No order-related SMS, email, Telegram, push notification, or reminder system.
+  SMS is used only for operator signup and password-reset codes.
 - No courier integration, shipping label, tracking lookup, or delivery event.
 - No staff assignment, comments, SLA alerts, or bulk operations.
 - No enforced status transition sequence or customizable workflow.
@@ -485,7 +502,7 @@ product discussion should account for.
 | Gap or risk | Why it matters |
 | --- | --- |
 | Pilot measurement still needs external context | The core creation, handoff, customer, status, operator, and split-payment funnels are recorded in `pilot_events`, but analysis currently requires direct SQL. Confirmed sales omitted from Radif, prevented mistakes, follow-up DM counts, and willingness to pay still require weekly shop numbers and interviews. |
-| Shop onboarding is manual | Every new pilot shop still needs technical database/operator work before it can use the product, although the deployment runbook now contains current provisioning SQL. |
+| Paid activation and account expansion are manual | A new mobile operator can start one trial shop, but continuing after expiry, adding shops, assigning collaborators, or repairing legacy access still requires platform-operator work. |
 | Customer links live indefinitely | Links do not expire or support disable-only revocation; a leaked link remains usable until an operator rotates it. |
 | Customer data has indefinite retention | Addresses, mobile numbers, and receipts accumulate without deletion controls or a documented product retention policy. |
 | Status transitions remain flexible | Flexibility is fast, but an operator can still skip payment review, move shipped orders backward, or create unusual histories outside the two enforced information and receipt prerequisites. |
@@ -536,7 +553,7 @@ the core workflow.
 - Are confirmed sales consistently entered into Radif? If not, at which step
   does the operator return to DMs or notes?
 - Is create-and-send or share actually below 30 seconds on the operator's phone?
-- Does manual shop setup prevent meaningful pilot growth?
+- Does manual paid activation or the one-shop signup limit prevent meaningful growth?
 
 ### Customer Completion
 

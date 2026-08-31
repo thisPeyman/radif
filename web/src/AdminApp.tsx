@@ -1,10 +1,11 @@
-import { ChartColumn, ChevronDown, ClipboardList, Download, Package, Plus, Store, UserRound, X } from "lucide-react";
+import { ChartColumn, ChevronDown, Download, ListChecks, Package, Plus, Store, UserRound, X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { LoadingScreen } from "./components";
 import { api, persianNumber, type BeforeInstallPromptEvent, type Me, type Shop } from "./shared";
 
 const OrdersPage = lazy(() => import("./pages/OrdersPage"));
+const WorkQueuePage = lazy(() => import("./pages/WorkQueuePage"));
 const CreateOrderPage = lazy(() => import("./pages/CreateOrderPage"));
 const HistoricalOrderPage = lazy(() => import("./pages/HistoricalOrderPage"));
 const AdminOrderPage = lazy(() => import("./pages/AdminOrderPage"));
@@ -51,7 +52,7 @@ function ShopSwitcher({ shops, selected, onChange, disabled }: { shops: Shop[]; 
 }
 
 const navigation = [
-  { to: "/orders", label: "سفارش‌ها", icon: ClipboardList },
+  { to: "/work", label: "کارهای امروز", icon: ListChecks },
   { to: "/orders/new", label: "سفارش جدید", icon: Plus },
   { to: "/products", label: "محصول‌ها", icon: Package },
   { to: "/report", label: "گزارش", icon: ChartColumn },
@@ -154,7 +155,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
   function changeShop(id: number) {
     setShopID(id);
     localStorage.setItem("radif_shop_id", String(id));
-    navigate(location.pathname.startsWith("/products") ? "/products" : location.pathname === "/report" ? "/report" : "/orders");
+    navigate(location.pathname.startsWith("/products") ? "/products" : location.pathname === "/report" ? "/report" : "/work");
   }
   async function logout() {
     await api<void>("/api/session", { method: "DELETE" });
@@ -170,6 +171,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
       <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))]" onSubmitCapture={(event) => { if (selected.subscriptionState === "inactive") { event.preventDefault(); setReadOnlyMessage(true); } }} onClickCapture={(event) => { const button = (event.target as HTMLElement).closest("button"); if (selected.subscriptionState === "inactive" && button && !button.hasAttribute("data-allow-inactive")) { event.preventDefault(); event.stopPropagation(); setReadOnlyMessage(true); } }}>
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
+            <Route path="/work" element={<WorkQueuePage key={selected.id} shop={selected} />} />
             <Route path="/orders" element={<OrdersPage shop={selected} />} />
             <Route path="/orders/new" element={<CreateOrderPage key={selected.id} shop={selected} onBusyChange={setCreating} />} />
             <Route path="/orders/import" element={<HistoricalOrderPage key={selected.id} shop={selected} onBusyChange={setCreating} />} />
@@ -179,7 +181,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
             <Route path="/products/:productID/edit" element={<ProductFormPage key={`${selected.id}-${location.pathname}`} shop={selected} mode="edit" />} />
             <Route path="/report" element={<ReportPage key={selected.id} shop={selected} />} />
             <Route path="/account" element={<AccountPage me={me} shop={selected} onShopUpdated={onShopUpdated} onLogout={logout} />} />
-            <Route path="*" element={<Navigate to="/orders/new" replace />} />
+            <Route path="*" element={<Navigate to="/work" replace />} />
           </Routes>
         </Suspense>
       </main>

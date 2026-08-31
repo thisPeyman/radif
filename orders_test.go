@@ -657,6 +657,84 @@ func TestOrderListPagination(t *testing.T) {
 	}
 }
 
+func TestWorkQueue(t *testing.T) {
+	db, e, _, _ := newAuthTestServer(t)
+	cookie := loginCookie(t, e)
+	var shop Shop
+	var product Product
+	if err := db.First(&shop).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&product).Error; err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	today := now.In(iranTime)
+	initialPayment := int64(100)
+	orders := []Order{
+		{CreateKey: "queue-final", CreateFingerprint: "queue-final", SecretToken: "queue-final", ShopID: shop.ID, Amount: 200, InitialPaymentAmount: &initialPayment, EstimatedDeliveryDate: today.AddDate(0, 0, 3).Format("2006-01-02"), FinalPaymentRequestedAt: &now, FinalReceiptFilePath: "final.png", Status: "preparing"},
+		{CreateKey: "queue-initial", CreateFingerprint: "queue-initial", SecretToken: "queue-initial", ShopID: shop.ID, Amount: 200, EstimatedDeliveryDate: today.AddDate(0, 0, 3).Format("2006-01-02"), ReceiptFilePath: "initial.png", Status: waitingPaymentStatus},
+		{CreateKey: "queue-overdue", CreateFingerprint: "queue-overdue", SecretToken: "queue-overdue", ShopID: shop.ID, Amount: 200, EstimatedDeliveryDate: today.AddDate(0, 0, -1).Format("2006-01-02"), Status: "paid"},
+		{CreateKey: "queue-today", CreateFingerprint: "queue-today", SecretToken: "queue-today", ShopID: shop.ID, Amount: 200, EstimatedDeliveryDate: today.Format("2006-01-02"), Status: "preparing"},
+		{CreateKey: "queue-future", CreateFingerprint: "queue-future", SecretToken: "queue-future", ShopID: shop.ID, Amount: 200, EstimatedDeliveryDate: today.AddDate(0, 0, 1).Format("2006-01-02"), Status: "paid"},
+		{CreateKey: "queue-cancelled", CreateFingerprint: "queue-cancelled", SecretToken: "queue-cancelled", ShopID: shop.ID, Amount: 200, InitialPaymentAmount: &initialPayment, EstimatedDeliveryDate: today.Format("2006-01-02"), FinalPaymentRequestedAt: &now, FinalReceiptFilePath: "cancelled.png", Status: "cancelled"},
+		{CreateKey: "queue-info", CreateFingerprint: "queue-info", SecretToken: "queue-info", ShopID: shop.ID, Amount: 200, EstimatedDeliveryDate: today.Format("2006-01-02"), Status: waitingInfoStatus},
+	}
+	if err := db.Create(&orders).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range orders {
+		if err := db.Create(&OrderItem{OrderID: order.ID, ProductID: product.ID, Quantity: 1, UnitPrice: product.DefaultPrice}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	type queueOutput struct {
+		Items []struct {
+			ID             uint   `json:"id"`
+			ProductSummary string `json:"productSummary"`
+			Action         string `json:"action"`
+		} `json:"items"`
+	}
+	queue := func() queueOutput {
+		t.Helper()
+		response := request(e, http.MethodGet, fmt.Sprintf("/api/shops/%d/work-queue", shop.ID), "", "", cookie)
+		if response.Code != http.StatusOK {
+			t.Fatalf("work queue returned %d: %s", response.Code, response.Body.String())
+		}
+		var output queueOutput
+		if err := json.Unmarshal(response.Body.Bytes(), &output); err != nil {
+			t.Fatal(err)
+		}
+		return output
+	}
+
+	output := queue()
+	if got, want := len(output.Items), 4; got != want {
+		t.Fatalf("queue count = %d, want %d: %#v", got, want, output.Items)
+	}
+	if got, want := []uint{output.Items[0].ID, output.Items[1].ID, output.Items[2].ID, output.Items[3].ID}, []uint{orders[0].ID, orders[1].ID, orders[2].ID, orders[3].ID}; fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("queue IDs = %v, want %v", got, want)
+	}
+	if got, want := []string{output.Items[0].Action, output.Items[1].Action, output.Items[2].Action, output.Items[3].Action}, []string{"review_final_payment", "review_initial_payment", "start_preparing", "ship_order"}; fmt.Sprint(got) != fmt.Sprint(want) || output.Items[0].ProductSummary != product.Name {
+		t.Fatalf("unexpected queue items: %#v", output.Items)
+	}
+
+	if err := db.Model(&orders[0]).Update("final_payment_confirmed_at", now).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&orders[1]).Update("status", "paid").Error; err != nil {
+		t.Fatal(err)
+	}
+	output = queue()
+	if len(output.Items) != 2 || output.Items[0].ID != orders[2].ID || output.Items[1].ID != orders[3].ID {
+		t.Fatalf("resolved items remained in queue: %#v", output.Items)
+	}
+	if response := request(e, http.MethodGet, fmt.Sprintf("/api/shops/%d/work-queue", shop.ID), "", "", nil); response.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated work queue returned %d", response.Code)
+	}
+}
+
 func TestCancelStaleWaitingInfoOrders(t *testing.T) {
 	db, _, _, _ := newAuthTestServer(t)
 	var shop Shop
