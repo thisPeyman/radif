@@ -1174,6 +1174,20 @@ button:disabled {
   text-decoration: none;
 }
 
+.nav-item > span:last-child {
+  white-space: nowrap;
+}
+
+.nav-primary-icon {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: 0.9rem;
+  background: #e9a928;
+  box-shadow: 0 5px 14px rgb(24 59 78 / 14%);
+}
+
 .nav-item::before {
   position: absolute;
   inset: 0.125rem 25% auto;

@@ -1,6 +1,6 @@
-import { ChartColumn, ChevronDown, Download, ListChecks, Package, Plus, Store, UserRound, X } from "lucide-react";
+import { ChartColumn, ChevronDown, ClipboardList, Download, ListChecks, Package, Plus, Store, UserRound, X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { LoadingScreen } from "./components";
 import { api, persianNumber, type BeforeInstallPromptEvent, type Me, type Shop } from "./shared";
 
@@ -45,36 +45,51 @@ function ShopSwitcher({ shops, selected, onChange, disabled }: { shops: Shop[]; 
             {shops.length > 1 && <ChevronDown className="pointer-events-none absolute left-1 top-1 size-5 text-ink/70" aria-hidden="true" />}
           </div>
         </div>
-        <span className="text-xl font-black tracking-tight">ردیف</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-xl font-black tracking-tight">ردیف</span>
+          <NavLink
+            className={({ isActive }) => `grid size-11 place-items-center rounded-xl border transition ${isActive ? "border-saffron/60 bg-saffron/15" : "border-ledger bg-white hover:border-teal/40"} ${disabled ? "pointer-events-none opacity-45" : ""}`}
+            to="/account"
+            aria-label="حساب و تنظیمات"
+            aria-disabled={disabled}
+            onClick={(event) => { if (disabled) event.preventDefault(); }}
+          >
+            <UserRound className="size-5" aria-hidden="true" />
+          </NavLink>
+        </div>
       </div>
     </header>
   );
 }
 
 const navigation = [
-  { to: "/work", label: "کارهای امروز", icon: ListChecks },
-  { to: "/orders/new", label: "سفارش جدید", icon: Plus },
-  { to: "/products", label: "محصول‌ها", icon: Package },
-  { to: "/report", label: "گزارش", icon: ChartColumn },
-  { to: "/account", label: "حساب", icon: UserRound },
+  { to: "/work", label: "کارها", icon: ListChecks, paths: ["/work"] },
+  { to: "/orders", label: "سفارش‌ها", icon: ClipboardList, paths: ["/orders", "/orders/:orderID"] },
+  { to: "/orders/new", label: "سفارش جدید", icon: Plus, paths: ["/orders/new", "/orders/import"], primary: true },
+  { to: "/products", label: "محصول‌ها", icon: Package, paths: ["/products/*"] },
+  { to: "/report", label: "گزارش", icon: ChartColumn, paths: ["/report"] },
 ];
 
 function BottomNavigation({ disabled }: { disabled: boolean }) {
+  const { pathname } = useLocation();
   return (
     <nav className="bottom-navigation" aria-label="ناوبری اصلی">
-      {navigation.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          className={({ isActive }) => `nav-item ${isActive ? "nav-item-active" : ""} ${disabled ? "pointer-events-none opacity-45" : ""}`}
-          aria-disabled={disabled}
-          onClick={(event) => { if (disabled) event.preventDefault(); }}
-          end={to !== "/products"}
-        >
-          <Icon className="size-5" strokeWidth={2} aria-hidden="true" />
-          <span>{label}</span>
-        </NavLink>
-      ))}
+      {navigation.map(({ to, label, icon: Icon, paths, primary }) => {
+        const active = paths.some((path) => matchPath(path, pathname)) && (to !== "/orders" || !["/orders/new", "/orders/import"].includes(pathname));
+        return (
+          <Link
+            key={to}
+            to={to}
+            className={`nav-item ${primary ? "nav-item-primary" : ""} ${active ? "nav-item-active" : ""} ${disabled ? "pointer-events-none opacity-45" : ""}`}
+            aria-current={active ? "page" : undefined}
+            aria-disabled={disabled}
+            onClick={(event) => { if (disabled) event.preventDefault(); }}
+          >
+            <span className={primary ? "nav-primary-icon" : ""}><Icon className="size-5" strokeWidth={2} aria-hidden="true" /></span>
+            <span>{label}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -155,7 +170,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
   function changeShop(id: number) {
     setShopID(id);
     localStorage.setItem("radif_shop_id", String(id));
-    navigate(location.pathname.startsWith("/products") ? "/products" : location.pathname === "/report" ? "/report" : "/work");
+    navigate(location.pathname.startsWith("/products") ? "/products" : ["/work", "/orders", "/report", "/account"].includes(location.pathname) ? location.pathname : "/work");
   }
   async function logout() {
     await api<void>("/api/session", { method: "DELETE" });

@@ -36,10 +36,7 @@ export default function WorkQueuePage({ shop }: { shop: Shop }) {
       <p className="page-kicker">{shop.name}</p>
       <div className="mt-1 flex items-end justify-between gap-4">
         <div><h1 className="page-title mt-0">کارهای امروز</h1><p className="mt-1 text-sm font-bold text-ink/60">سفارش‌هایی که الان به توجه شما نیاز دارند.</p></div>
-        <div className="mb-1 flex shrink-0 flex-col items-end gap-2">
-          <NavLink className="secondary-button min-h-10! px-3! text-xs" to="/orders">همه سفارش‌ها</NavLink>
-          {!loading && !error && <span className="rounded-full bg-saffron/15 px-3 py-1 text-sm font-black text-ink">{persianNumber(items.length)} کار</span>}
-        </div>
+        {!loading && !error && <span className="mb-1 shrink-0 rounded-full bg-saffron/15 px-3 py-1 text-sm font-black text-ink">{persianNumber(items.length)} کار</span>}
       </div>
 
       {loading && <div className="grid min-h-72 place-items-center"><LoaderCircle className="size-7 animate-spin text-teal" aria-label="در حال دریافت کارهای امروز" /></div>}
@@ -69,7 +66,6 @@ export default function WorkQueuePage({ shop }: { shop: Shop }) {
           </NavLink>;
         })}
       </div>}
-      {!loading && !error && items.length > 0 && <NavLink className="secondary-button mt-6 w-full" to="/orders">مشاهده همه سفارش‌ها</NavLink>}
     </section>
   );
 }
