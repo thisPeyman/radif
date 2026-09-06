@@ -18,8 +18,14 @@ function halfAmount(amount: number) {
   return amount > 1 ? String(Math.ceil(amount / 2)) : "";
 }
 
+function productSearchText(value: string) {
+  return value.trim().toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک");
+}
+
 export default function CreateOrderPage({ shop, onBusyChange }: { shop: Shop; onBusyChange: (busy: boolean) => void }) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [productSearch, setProductSearch] = useState("");
+  const filteredProducts = products.filter((product) => productSearchText(product.name).includes(productSearchText(productSearch)));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [items, setItems] = useState<SelectedOrderItem[]>([]);
@@ -222,6 +228,7 @@ export default function CreateOrderPage({ shop, onBusyChange }: { shop: Shop; on
 
   function reset() {
     setItems([]);
+    setProductSearch("");
     setAmount("");
     setSplitPayment(false);
     setInitialPaymentAmount("");
@@ -346,7 +353,13 @@ export default function CreateOrderPage({ shop, onBusyChange }: { shop: Shop; on
               <p className="mt-1 text-sm leading-7 text-ink/70">برای این فروشگاه هنوز محصولی آماده ثبت سفارش نیست.</p>
             </div>
           )}
-          <ProductChoices products={products} items={items} onChange={updateItems} />
+          {!loading && !loadError && products.length > 0 && <div className="mt-3">
+            <label className="mb-2 block text-sm font-bold" htmlFor="product-search">جستجوی محصول</label>
+            <input id="product-search" className="field" type="search" placeholder="نام محصول" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} />
+            {productSearch && <button className="min-h-11 text-sm font-bold text-teal" type="button" onClick={() => setProductSearch("")}>پاک کردن جستجو</button>}
+            {filteredProducts.length === 0 && <p className="mt-3 text-sm text-ink/70" role="status">محصولی پیدا نشد</p>}
+          </div>}
+          <ProductChoices products={filteredProducts} items={items} onChange={updateItems} />
         </fieldset>
 
         {items.length > 0 && <div className="creation-fields mt-7">
@@ -434,7 +447,7 @@ export default function CreateOrderPage({ shop, onBusyChange }: { shop: Shop; on
             )}
           </div>
           <div className="mt-5">
-            <span className="mb-2 block text-sm font-black">تاریخ تحویل</span>
+            <label className="mb-2 flex items-center gap-2 text-sm font-black" htmlFor="delivery-date">تاریخ تحویل<span className="rounded-md bg-saffron/15 px-2 py-0.5 text-[11px] font-bold text-ink/75">الزامی</span></label>
             <DeliveryDateSelect
               id="delivery-date"
               value={deliveryDate}

@@ -733,6 +733,51 @@ func TestWorkQueue(t *testing.T) {
 	if response := request(e, http.MethodGet, fmt.Sprintf("/api/shops/%d/work-queue", shop.ID), "", "", nil); response.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated work queue returned %d", response.Code)
 	}
+
+	otherShop := Shop{Name: "Other shop", Active: true}
+	if err := db.Create(&otherShop).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		key       string
+		age       time.Duration
+		shopID    uint
+		submitted *time.Time
+	}{
+		{"queue-reminder-boundary", 48 * time.Hour, shop.ID, nil},
+		{"queue-reminder-overdue", 73 * time.Hour, shop.ID, nil},
+		{"queue-reminder-fresh", 47 * time.Hour, shop.ID, nil},
+		{"queue-reminder-submitted", 50 * time.Hour, shop.ID, &now},
+		{"queue-reminder-other-shop", 50 * time.Hour, otherShop.ID, nil},
+	} {
+		order := Order{CreateKey: test.key, CreateFingerprint: test.key, SecretToken: test.key, ShopID: test.shopID, Amount: 200, EstimatedDeliveryDate: today.Format("2006-01-02"), Status: waitingInfoStatus, CreatedAt: now.Add(-test.age), CustomerSubmittedAt: test.submitted}
+		if err := db.Create(&order).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		output = queue()
+		if len(output.Items) != 4 || output.Items[0].Action != "remind_customer" || output.Items[1].Action != "remind_customer" || output.Items[0].ID <= output.Items[1].ID || output.Items[2].ID != orders[2].ID {
+			t.Fatalf("reminder ordering/filtering/persistence: %#v", output.Items)
+		}
+	}
+	if response := request(e, http.MethodGet, fmt.Sprintf("/api/shops/%d/work-queue", otherShop.ID), "", "", cookie); response.Code != http.StatusNotFound {
+		t.Fatalf("unassigned shop queue returned %d", response.Code)
+	}
+	if count, err := cancelStaleWaitingInfoOrders(db, now); err != nil || count != 1 {
+		t.Fatalf("reminder cleanup cancelled %d, error %v", count, err)
+	}
+	output = queue()
+	if len(output.Items) != 3 || output.Items[0].Action != "remind_customer" {
+		t.Fatalf("cancelled reminder remained: %#v", output.Items)
+	}
+	if err := db.Model(&Order{}).Where("create_key = ?", "queue-reminder-boundary").Updates(map[string]any{"status": waitingPaymentStatus, "customer_submitted_at": now, "receipt_file_path": "submitted.png"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	output = queue()
+	if len(output.Items) != 3 || output.Items[0].Action != "review_initial_payment" {
+		t.Fatalf("submitted reminder did not become payment review: %#v", output.Items)
+	}
 }
 
 func TestCancelStaleWaitingInfoOrders(t *testing.T) {

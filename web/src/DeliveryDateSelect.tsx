@@ -1,7 +1,7 @@
 import { DayPicker } from "@daypicker/persian";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { addWorkingDays, persianDate, persianNumber, todayISO } from "./shared";
+import { persianDate, persianNumber, todayISO } from "./shared";
 
 function dateFromISO(value: string) {
   if (!value) return undefined;
@@ -31,7 +31,11 @@ export default function DeliveryDateSelect({ id, value, onChange, workDays = 0, 
   const today = dateFromISO(todayISO())!;
   const endMonth = new Date(today);
   endMonth.setFullYear(endMonth.getFullYear() + 2);
-  const promiseDate = workDays > 0 ? addWorkingDays(todayISO(), workDays) : "";
+
+  function pickWorkDays(count: number) {
+    onWorkDayPick?.(count);
+    setOpen(false);
+  }
 
   return (
     <div>
@@ -45,9 +49,38 @@ export default function DeliveryDateSelect({ id, value, onChange, workDays = 0, 
         aria-expanded={open}
         aria-invalid={invalid}
       >
-        <span className={selected ? "text-ink" : "text-ink/60"}>{selected ? persianDate(value) : "انتخاب تاریخ"}</span>
+        <span className={selected ? "text-ink" : "text-ink/60"} aria-live="polite">{selected ? persianDate(value) : "انتخاب تاریخ از تقویم"}</span>
         <CalendarDays className="size-5 shrink-0 text-teal" aria-hidden="true" />
       </button>
+      {onWorkDayPick && <div className="mt-3 rounded-2xl bg-ledger/45 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="text-xs font-bold text-ink/75" htmlFor={`${id}-work-days`}>یا تعداد روز کاری از امروز</label>
+          <span className="relative">
+            <select
+              id={`${id}-work-days`}
+              className="min-h-11 appearance-none rounded-xl border border-ink/15 bg-white py-2 pr-3 pl-9 text-sm font-bold text-teal"
+              value={workDays}
+              onChange={(event) => pickWorkDays(Number(event.target.value))}
+              aria-describedby={`${id}-work-days-help`}
+            >
+              <option value={0} disabled>انتخاب تعداد</option>
+              {Array.from({ length: 30 }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{persianNumber(count)} روز کاری</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-teal" aria-hidden="true" />
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-2" role="group" aria-label="انتخاب سریع روز کاری">
+          {[3, 7, 14, 30].map((count) => <button
+            key={count}
+            type="button"
+            aria-pressed={workDays === count}
+            aria-label={`${persianNumber(count)} روز کاری`}
+            className={`min-h-11 rounded-xl border text-sm font-bold transition-colors ${workDays === count ? "border-teal bg-teal text-white" : "border-ink/10 bg-white text-ink hover:border-teal/50"}`}
+            onClick={() => pickWorkDays(count)}
+          >{persianNumber(count)} روز</button>)}
+        </div>
+        <p id={`${id}-work-days-help`} className="mt-2 text-[11px] leading-6 text-ink/65">پنجشنبه، جمعه و تعطیلات رسمی محاسبه نمی‌شوند.</p>
+      </div>}
       {open && (
         <div id={`${id}-calendar`} className="delivery-calendar mt-2 rounded-2xl border border-ledger bg-white p-3 shadow-sm" role="region" aria-label="تقویم تاریخ تحویل">
           <DayPicker
@@ -65,41 +98,6 @@ export default function DeliveryDateSelect({ id, value, onChange, workDays = 0, 
               setOpen(false);
             }}
           />
-          {onWorkDayPick && <div className="mt-1 border-t border-ledger px-1 pt-2">
-            {workDays > 0 ? (
-              <div className="flex min-h-12 items-center justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block text-[11px] font-bold text-ink/50">وعده روز کاری</span>
-                  <span className="mt-0.5 block truncate text-xs font-black text-teal" aria-live="polite">{persianDate(promiseDate)}</span>
-                </span>
-                <span className="flex shrink-0 items-center rounded-xl bg-paper p-0.5 ring-1 ring-inset ring-ink/10" role="group" aria-label="تعداد روز کاری">
-                  <button
-                    type="button"
-                    aria-label="یک روز کاری کمتر"
-                    disabled={workDays <= 1}
-                    className="grid size-10 place-items-center rounded-[0.65rem] text-lg font-black text-ink transition-colors hover:bg-white disabled:opacity-30"
-                    onClick={() => onWorkDayPick(workDays - 1)}
-                  >−</button>
-                  <span className="min-w-16 text-center text-xs font-black">{persianNumber(workDays)} روز</span>
-                  <button
-                    type="button"
-                    aria-label="یک روز کاری بیشتر"
-                    disabled={workDays >= 30}
-                    className="grid size-10 place-items-center rounded-[0.65rem] text-lg font-black text-ink transition-colors hover:bg-white disabled:opacity-30"
-                    onClick={() => onWorkDayPick(workDays + 1)}
-                  >+</button>
-                </span>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="flex min-h-11 w-full items-center justify-center rounded-xl border border-ink/10 bg-paper/60 px-3 text-xs font-bold text-ink/65 transition-colors hover:border-teal/20 hover:text-teal"
-                onClick={() => onWorkDayPick(1)}
-              >
-                تعیین تاریخ بر اساس روز کاری
-              </button>
-            )}
-          </div>}
         </div>
       )}
     </div>

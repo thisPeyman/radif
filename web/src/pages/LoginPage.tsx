@@ -277,7 +277,7 @@ export default function LoginPage({ onLogin }: { onLogin: (me: Me) => void }) {
                 <input
                   className="field text-left"
                   dir="ltr"
-                  placeholder="IR12 3456 7890 1234 5678 9012 34"
+                  placeholder="8205 4010 2680 0208 1790 9002"
                   value={shop.iban}
                   onChange={(event) =>
                     setShop({ ...shop, iban: event.target.value })

@@ -6,6 +6,7 @@ import DeliveryDateSelect from "../DeliveryDateSelect";
 import {
   adminStatusLabels,
   api,
+  customerFormDeadline,
   emptyCustomerDraft,
   normalizeDigits,
   normalizeIranianMobile,
@@ -43,6 +44,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
   const [saving, setSaving] = useState<"" | "status" | "date" | "tracking" | "customer" | "internal" | "link" | "requestFinal" | "confirmFinal">("");
   const [finalCopyState, setFinalCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [messageState, setMessageState] = useState<"idle" | "copied" | "shared" | "failed">("idle");
+  const [reminderCopyState, setReminderCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [error, setError] = useState("");
   const canShare = typeof navigator.share === "function";
 
@@ -54,6 +56,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
     setLinkRotated(false);
     setFinalCopyState("idle");
     setMessageState("idle");
+    setReminderCopyState("idle");
     api<AdminOrder>(`/api/orders/${encodeURIComponent(orderID)}`, { signal: controller.signal })
       .then((response) => {
         setOrder(response);
@@ -123,6 +126,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
       const response = await api<{ customerUrl: string }>(`/api/orders/${order.id}/customer-link/rotate`, { method: "POST" });
       setOrder((current) => current ? { ...current, customerUrl: response.customerUrl } : current);
       setLinkRotated(true);
+      setReminderCopyState("idle");
       setFinalCopyState("idle");
       setMessageState("idle");
     } catch (reason) {
@@ -212,6 +216,20 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
     && order.receiptUploaded
     && order.history.some((entry) => entry.newStatus === "paid")
     && ["paid", "preparing", "shipped"].includes(order.status);
+  const awaitingCustomer = order.status === "waiting_info" && !order.customerSubmitted;
+  const deadline = customerFormDeadline(order.createdAt);
+  const deadlinePassed = Date.now() >= new Date(deadline).getTime();
+  const reminderDue = Date.now() >= new Date(order.createdAt).getTime() + 48 * 60 * 60 * 1000;
+  const reminderMessage = `مرسی که ${order.shop.name} رو انتخاب کردین 🤍\nیه یادآوری کوچیک برای سفارش شما با کد ${order.orderCode} 🌿\n\nفرم سفارشتون هنوز تکمیل نشده. لطفاً تا ${persianDateTime(deadline)} از لینک زیر وارد صفحه سفارشتون بشین و اطلاعات و تصویر رسید پرداخت رو ثبت کنین 👇\n${order.customerUrl}\n\nاگه تا این زمان فرم تکمیل نشه، سفارش به‌صورت خودکار لغو می‌شه.\n\nمرسی از اعتمادتون 🤍`;
+
+  async function copyReminder() {
+    try {
+      await navigator.clipboard.writeText(reminderMessage);
+      setReminderCopyState("copied");
+    } catch {
+      setReminderCopyState("failed");
+    }
+  }
 
   return (
     <section className="page-content">
@@ -247,7 +265,18 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
           <h2 className="font-black">مشتری و تحویل</h2>
           {order.customerSubmitted && !editingCustomer && <button className="min-h-11 px-2 text-sm font-black text-teal" type="button" onClick={() => setEditingCustomer(true)}>اصلاح اطلاعات</button>}
         </div>
-        {!order.customerSubmitted && <p className="mt-3 text-sm font-bold text-error">مشتری هنوز اطلاعات تحویل را ثبت نکرده است.</p>}
+        {!order.customerSubmitted && <p className="mt-3 text-sm text-ink/65">مشتری هنوز اطلاعات تحویل را ثبت نکرده است.</p>}
+        {awaitingCustomer && <div className="mt-1" aria-label="مهلت تکمیل فرم مشتری">
+          <p className="text-xs leading-6 text-ink/60">{deadlinePassed ? "مهلت تکمیل فرم گذشته است؛ سفارش به‌صورت خودکار لغو می‌شود." : `مهلت تکمیل فرم تا ${persianDateTime(deadline)} است؛ پس از ۳ روز، فرم تکمیل‌نشده باعث لغو خودکار سفارش می‌شود.`}</p>
+          {reminderDue && !deadlinePassed && <>
+            <button className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-teal" type="button" onClick={copyReminder}><Clipboard className="size-4" aria-hidden="true" />کپی پیام یادآوری</button>
+            {reminderCopyState !== "idle" && <p className={`text-xs ${reminderCopyState === "failed" ? "text-error" : "text-teal"}`} role="status">{reminderCopyState === "copied" ? "کپی شد؛ یادآوری تا تکمیل فرم یا لغو سفارش در کارهای امروز می‌ماند." : "کپی نشد؛ متن پیام را انتخاب و کپی کنید."}</p>}
+            <details className="mt-1 text-xs text-ink/60">
+              <summary className="min-h-11 cursor-pointer content-center">متن پیام یادآوری</summary>
+              <p className="whitespace-pre-wrap break-words pt-2 text-sm leading-7 text-ink/75" dir="auto">{reminderMessage}</p>
+            </details>
+          </>}
+        </div>}
         {order.customerSubmitted && !editingCustomer && (
           <div className="mt-3 space-y-4 text-sm">
             <div><p className="text-xs font-bold text-ink/60">نام مشتری</p><p className="mt-1 font-black">{order.customerFullName}</p></div>

@@ -622,28 +622,32 @@ func workQueue(db *gorm.DB) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		shop := c.Get(shopContextKey).(*Shop)
 		admin := c.Get(adminContextKey).(*Admin)
-		today := time.Now().In(iranTime).Format("2006-01-02")
+		now := time.Now()
+		today := now.In(iranTime).Format("2006-01-02")
 		var orders []Order
 		if err := db.Preload("Items.Product").Where(`shop_id = ? AND (
 			(initial_payment_amount IS NOT NULL AND final_payment_requested_at IS NOT NULL AND final_receipt_file_path <> '' AND final_payment_confirmed_at IS NULL AND status <> 'cancelled') OR
 			status = ? OR
-			(status IN ? AND estimated_delivery_date <= ?)
-		)`, shop.ID, waitingPaymentStatus, []string{"paid", "preparing"}, today).Find(&orders).Error; err != nil {
+			(status IN ? AND estimated_delivery_date <= ?) OR
+			(status = ? AND customer_submitted_at IS NULL AND created_at <= ?)
+		)`, shop.ID, waitingPaymentStatus, []string{"paid", "preparing"}, today, waitingInfoStatus, now.Add(-48*time.Hour)).Find(&orders).Error; err != nil {
 			return err
 		}
 		type queueItem struct {
-			ID                    uint   `json:"id"`
-			OrderCode             string `json:"orderCode"`
-			ProductSummary        string `json:"productSummary"`
-			CustomerFullName      string `json:"customerFullName,omitempty"`
-			Status                string `json:"status"`
-			EstimatedDeliveryDate string `json:"estimatedDeliveryDate"`
-			Action                string `json:"action"`
+			ID                    uint      `json:"id"`
+			OrderCode             string    `json:"orderCode"`
+			ProductSummary        string    `json:"productSummary"`
+			CustomerFullName      string    `json:"customerFullName,omitempty"`
+			Status                string    `json:"status"`
+			EstimatedDeliveryDate string    `json:"estimatedDeliveryDate"`
+			Action                string    `json:"action"`
+			CreatedAt             time.Time `json:"createdAt"`
 			priority              int
 		}
 		items := make([]queueItem, 0, len(orders))
 		for _, order := range orders {
 			item := queueItem{ID: order.ID, OrderCode: fmt.Sprintf("#%d", order.ID), CustomerFullName: order.CustomerFullName, Status: order.Status, EstimatedDeliveryDate: order.EstimatedDeliveryDate}
+			item.CreatedAt = order.CreatedAt
 			if len(order.Items) > 0 {
 				item.ProductSummary = order.Items[0].Product.Name
 				if len(order.Items) > 1 {
@@ -658,9 +662,11 @@ func workQueue(db *gorm.DB) echo.HandlerFunc {
 			case order.Status == waitingPaymentStatus:
 				item.Action, item.priority = "review_initial_payment", 1
 			case order.Status == "paid":
-				item.Action, item.priority = "start_preparing", 2
+				item.Action, item.priority = "start_preparing", 3
 			case order.Status == "preparing":
-				item.Action, item.priority = "ship_order", 2
+				item.Action, item.priority = "ship_order", 3
+			case order.Status == waitingInfoStatus && order.CustomerSubmittedAt == nil:
+				item.Action, item.priority = "remind_customer", 2
 			default:
 				continue
 			}
@@ -669,6 +675,9 @@ func workQueue(db *gorm.DB) echo.HandlerFunc {
 		sort.Slice(items, func(i, j int) bool {
 			if items[i].priority != items[j].priority {
 				return items[i].priority < items[j].priority
+			}
+			if items[i].Action == "remind_customer" && !items[i].CreatedAt.Equal(items[j].CreatedAt) {
+				return items[i].CreatedAt.Before(items[j].CreatedAt)
 			}
 			if items[i].EstimatedDeliveryDate != items[j].EstimatedDeliveryDate {
 				return items[i].EstimatedDeliveryDate < items[j].EstimatedDeliveryDate

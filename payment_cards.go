@@ -80,6 +80,9 @@ func normalizeIBAN(value string) (string, bool) {
 		}
 	}
 	iban := normalized.String()
+	if len(iban) == 24 {
+		iban = "IR" + iban
+	}
 	if len(iban) != 26 || !strings.HasPrefix(iban, "IR") {
 		return "", false
 	}

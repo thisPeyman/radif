@@ -127,7 +127,8 @@ export type WorkQueueItem = {
   customerFullName?: string;
   status: string;
   estimatedDeliveryDate: string;
-  action: "review_final_payment" | "review_initial_payment" | "start_preparing" | "ship_order";
+  createdAt: string;
+  action: "review_final_payment" | "review_initial_payment" | "start_preparing" | "ship_order" | "remind_customer";
 };
 
 export type AdminOrder = {
@@ -315,6 +316,10 @@ export function orderShareMessage(
 
 export function persianDateTime(value?: string) {
   return value ? dateTimeFormat.format(new Date(value)) : "";
+}
+
+export function customerFormDeadline(createdAt: string) {
+  return new Date(new Date(createdAt).getTime() + 72 * 60 * 60 * 1000).toISOString();
 }
 
 export function relativeAge(value: string) {

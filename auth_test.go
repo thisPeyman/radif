@@ -397,7 +397,7 @@ func TestManageShopPaymentCards(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := fmt.Sprintf("/api/shops/%d/payment-cards", shop.ID)
-	body := `{"cardNumber":"۵۰۲۲ ۲۹۱۰ ۱۲۳۴ ۵۶۷۲","iban":"ir82 0540 1026 8002 0817 9090 02","paymentInstructions":" به نام حساب دوم "}`
+	body := `{"cardNumber":"۵۰۲۲ ۲۹۱۰ ۱۲۳۴ ۵۶۷۲","iban":"82 0540 1026 8002 0817 9090 02","paymentInstructions":" به نام حساب دوم "}`
 	if response := request(e, http.MethodPost, path, body, "https://wrong.test", cookie); response.Code != http.StatusForbidden {
 		t.Fatalf("wrong-origin card add returned %d", response.Code)
 	}
@@ -438,7 +438,7 @@ func TestManageShopPaymentCards(t *testing.T) {
 	if err := db.First(&shop, shop.ID).Error; err != nil || shop.PaymentCardNumber != card.CardNumber || shop.PaymentIBAN != "IR820540102680020817909002" || shop.PaymentInstructions != "توضیحات ویرایش‌شده" {
 		t.Fatalf("active shop payment profile = %#v, error %v", shop, err)
 	}
-	response = request(e, http.MethodPatch, cardPath, `{"iban":"IR490000000000000000000000","paymentInstructions":"توضیحات آینده"}`, testOrigin, cookie)
+	response = request(e, http.MethodPatch, cardPath, `{"iban":"490000000000000000000000","paymentInstructions":"توضیحات آینده"}`, testOrigin, cookie)
 	if response.Code != http.StatusOK {
 		t.Fatalf("active card edit returned %d: %s", response.Code, response.Body.String())
 	}
@@ -469,7 +469,15 @@ func TestNormalizeIBAN(t *testing.T) {
 		{"ir82 0540-1026 8002 0817 9090 02", "IR820540102680020817909002", true},
 		{"IR۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲", "IR820540102680020817909002", true},
 		{"IR110000000000000000000000", "", false},
-		{"820540102680020817909002", "", false},
+		{"820540102680020817909002", "IR820540102680020817909002", true},
+		{"۸۲۰۵۴۰۱۰۲۶۸۰۰۲۰۸۱۷۹۰۹۰۰۲", "IR820540102680020817909002", true},
+		{"٨٢٠٥٤٠١٠٢٦٨٠٠٢٠٨١٧٩٠٩٠٠٢", "IR820540102680020817909002", true},
+		{"82 0540-1026 8002 0817 9090 02", "IR820540102680020817909002", true},
+		{"110000000000000000000000", "", false},
+		{"82054010268002081790900", "", false},
+		{"8205401026800208179090020", "", false},
+		{"IR", "", false},
+		{"IRIR0540102680020817909002", "", false},
 		{"IR82054010268002081790900", "", false},
 		{"IR82054010268002081790900X", "", false},
 	} {

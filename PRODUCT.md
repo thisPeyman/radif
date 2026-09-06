@@ -160,7 +160,7 @@ not browse it and cannot build carts themselves.
 | Automatic total | The interface calculates the total from product prices and quantities. | Removes repetitive arithmetic and speeds up repeat orders. |
 | Editable amount and basic discount | The operator may override the calculated total with a positive toman amount. When it is below the catalog total, Radif stores the original amount and shows the discount and final payable amount to the customer. | Supports negotiated prices and simple one-off discounts without coupons or promotion rules. |
 | Optional split payment | For a new order, the operator may enter an initial amount below the total; Radif derives and clearly shows the exact remainder. Existing and imported orders stay single-payment. | Supports shops that collect part of the price before preparation and the remainder before dispatch without adding a general installment engine. |
-| Estimated delivery date | A required Persian-friendly date is visible to both operator and customer. The UI allows today through roughly two years ahead and offers working-day shortcuts; the API requires today or later. | Creates a concrete fulfillment expectation and powers urgency-based order triage. |
+| Estimated delivery date | A required Persian-friendly date is visible to both operator and customer. Order creation labels the date as required and offers visible 3/7/14/30 working-day presets plus a 1–30 day dropdown. The UI allows today through roughly two years ahead; the API requires today or later. | Creates a concrete fulfillment expectation and powers urgency-based order triage. |
 | Sales channel and conversation reference | Every order records Instagram, WhatsApp, Telegram, Bale, or another sales channel. An optional free-text reference preserves a lightweight clue for finding the original conversation. | Supports sales beyond Instagram without requiring customer or conversation records. |
 | Optional internal note | The operator may save private context that is never shown publicly. | Keeps operational exceptions beside the order instead of buried in DMs. |
 | Order code | Every created order receives a short visible code based on its record ID. | Gives operators and customers an easy reference that is safer to discuss than a long secret URL. |
@@ -477,7 +477,16 @@ reliable proof and no financial integration exists.
 
 ### Fulfillment And Communication
 
-- No order-related SMS, email, Telegram, push notification, or reminder system.
+- Orders awaiting customer information for at least 48 elapsed hours appear in
+  the work queue with a manual reminder action. Admin order details provide a
+  copyable message containing the current customer link and the deadline, 72
+  hours after creation. Copying does not dismiss the queue item; submission or
+  cancellation removes it. Overdue orders remain visible until hourly cleanup
+  cancels them. A subtle deadline note appears under customer information in
+  admin order details, with a copy button and collapsed message preview after
+  48 hours. Order creation has no deadline notice. The public form
+  and ordinary share message are unchanged.
+- No automated order-related SMS, email, Telegram, or push notifications.
   SMS is used only for operator signup and password-reset codes.
 - No courier integration, shipping label, tracking lookup, or delivery event.
 - No staff assignment, comments, SLA alerts, or bulk operations.

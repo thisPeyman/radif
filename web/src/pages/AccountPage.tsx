@@ -236,7 +236,7 @@ export default function AccountPage({ me, shop, onShopUpdated, onLogout }: {
               {editingCardID === card.id ? (
                 <div className={`relative mt-4 border-t pt-4 ${card.active ? "border-white/15" : "border-ledger"}`}>
                   <label className={`mb-2 block text-xs font-bold ${card.active ? "text-white/70" : "text-ink/60"}`} htmlFor={`card-iban-${card.id}`}>شماره شبا (اختیاری)</label>
-                  <input id={`card-iban-${card.id}`} className="field mb-4 text-left tracking-wide text-ink" dir="ltr" autoComplete="off" autoCapitalize="characters" placeholder="IR12 3456 7890 1234 5678 9012 34" value={editedIBAN} onChange={(event) => setEditedIBAN(event.target.value)} />
+                  <input id={`card-iban-${card.id}`} className="field mb-4 text-left tracking-wide text-ink" dir="ltr" autoComplete="off" autoCapitalize="characters" placeholder="8205 4010 2680 0208 1790 9002" value={editedIBAN} onChange={(event) => setEditedIBAN(event.target.value)} />
                   <label className={`mb-2 block text-xs font-bold ${card.active ? "text-white/70" : "text-ink/60"}`} htmlFor={`card-instructions-${card.id}`}>توضیحات پرداخت</label>
                   <textarea id={`card-instructions-${card.id}`} className="field min-h-28 resize-y leading-7 text-ink" maxLength={1000} value={editedInstructions} onChange={(event) => setEditedInstructions(event.target.value)} />
                   <div className="mt-3 grid grid-cols-2 gap-2">
@@ -273,7 +273,7 @@ export default function AccountPage({ me, shop, onShopUpdated, onLogout }: {
             </label>
             <label className="mt-4 block" htmlFor="new-card-iban">
               <span className="mb-2 block text-sm font-bold">شماره شبا (اختیاری)</span>
-              <input id="new-card-iban" className="field text-left tracking-wide" dir="ltr" autoComplete="off" autoCapitalize="characters" placeholder="IR12 3456 7890 1234 5678 9012 34" value={iban} onChange={(event) => setIBAN(event.target.value)} />
+              <input id="new-card-iban" className="field text-left tracking-wide" dir="ltr" autoComplete="off" autoCapitalize="characters" placeholder="8205 4010 2680 0208 1790 9002" value={iban} onChange={(event) => setIBAN(event.target.value)} />
             </label>
             <label className="mt-4 block" htmlFor="new-card-instructions">
               <span className="mb-2 block text-sm font-bold">توضیحات پرداخت</span>
