@@ -57,5 +57,4 @@ if ! docker compose up -d --force-recreate --no-deps --wait app; then
 	echo "deployment failed; follow the rollback command in DEPLOYMENT.md" >&2
 	exit 1
 fi
-docker compose up -d caddy
 echo "deployed insta-helper:$tag"

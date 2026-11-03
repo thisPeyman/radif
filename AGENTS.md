@@ -70,4 +70,4 @@ Page components above are under `web/src/pages/`; shared frontend files are unde
 - PostgreSQL is mandatory. `DATABASE_URL` defaults to Compose on `localhost:5433`; opening the DB during server, tests, or seed automatically applies embedded migrations.
 - Add forward-only, previous-image-compatible migrations. Never use GORM `AutoMigrate`.
 - `SEED_ADMIN_LOGIN=admin SEED_ADMIN_PASSWORD='replace-me' make seed` idempotently creates or updates only an admin. `SEED_ADMIN_NAME` is optional; shops and assignments require manual provisioning.
-- Follow `DEPLOYMENT.md` for deployment, rollback, and coordinated database/media backups.
+- Production `deploy/` owns the app, PostgreSQL, and local database/media backups. Only Caddy lives in sibling `../vps-infra/`, connected through the external `edge` network. Preserve the existing Compose project name and PostgreSQL volume when extracting Caddy. Root `compose.yaml` remains development-only. Follow `DEPLOYMENT.md` for deployment, rollback, and backups.

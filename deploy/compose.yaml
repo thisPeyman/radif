@@ -46,30 +46,10 @@ services:
     logging:
       driver: local
     networks:
-      - frontend
-      - backend
-
-  caddy:
-    image: caddy:2.11.2-alpine
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      app:
-        condition: service_healthy
-    restart: always
-    logging:
-      driver: local
-    networks:
-      - frontend
+      backend:
+      edge:
+        aliases:
+          - insta-helper-app
 
   backup:
     profiles: ["ops"]
@@ -92,10 +72,10 @@ services:
       - backend
 
 volumes:
-  caddy-config:
-  caddy-data:
   postgres-data:
 
 networks:
   backend:
-  frontend:
+  edge:
+    external: true
+    name: edge

@@ -70,4 +70,4 @@ make run
 
 ## استقرار
 
-ساخت image روی رایانه محلی، استقرار بدون source، Caddy، TLS، PostgreSQL، پشتیبان‌گیری شبانه، دانلود، بازیابی و اتصال DBeaver در [DEPLOYMENT.md](DEPLOYMENT.md) مستند شده‌اند.
+ساخت image، استقرار، PostgreSQL، بازگشت نسخه و پشتیبان‌گیری در [DEPLOYMENT.md](DEPLOYMENT.md) مستند شده‌اند. فقط Caddy در مخزن هم‌سطح [vps-infra](../vps-infra/README.md) نگهداری می‌شود؛ فایل Compose ریشه فقط برای توسعه محلی است.
