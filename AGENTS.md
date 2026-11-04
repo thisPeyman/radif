@@ -1,5 +1,19 @@
 # Agent Quickstart
 
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local Markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage roles as issue status strings. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
 ## Read Policy
 
 - Start here. Read `CODEMAP.md` only for unfamiliar or cross-cutting work, then inspect the relevant source and its test. Do not preload every document.
