@@ -34,7 +34,7 @@ func requestFinalPayment(db *gorm.DB, cfg config) echo.HandlerFunc {
 			if order.FinalPaymentRequestedAt != nil {
 				return nil
 			}
-			if order.CustomerSubmittedAt == nil || order.ReceiptFilePath == "" {
+			if order.CustomerSubmittedAt == nil || order.ReceiptFilePath == "" || order.ReceiptRejectionReason != "" {
 				return echo.NewHTTPError(http.StatusConflict, "رسید پرداخت اول هنوز ثبت نشده است.")
 			}
 			if order.Status != "paid" && order.Status != "preparing" && order.Status != "shipped" {
@@ -115,13 +115,13 @@ func submitFinalReceipt(db *gorm.DB, cfg config) echo.HandlerFunc {
 			if locked.InitialPaymentAmount == nil || locked.FinalPaymentRequestedAt == nil || locked.Status == "cancelled" {
 				return echo.NewHTTPError(http.StatusConflict, "امکان ارسال رسید پرداخت نهایی برای این سفارش وجود ندارد.")
 			}
-			if locked.FinalReceiptFilePath != "" || locked.FinalPaymentConfirmedAt != nil {
+			if (locked.FinalReceiptFilePath != "" && locked.FinalReceiptRejectionReason == "") || locked.FinalPaymentConfirmedAt != nil {
 				return echo.NewHTTPError(http.StatusConflict, "رسید پرداخت نهایی قبلاً ثبت شده است.")
 			}
 			if err := receipt.commit(); err != nil {
 				return err
 			}
-			if err := tx.Model(&locked).Update("final_receipt_file_path", receipt.storedName).Error; err != nil {
+			if err := tx.Model(&locked).Updates(map[string]any{"final_receipt_file_path": receipt.storedName, "final_receipt_rejection_reason": ""}).Error; err != nil {
 				return err
 			}
 			if err := recordPilotEvent(tx, PilotEvent{EventName: "final_receipt_submitted", OrderID: &locked.ID, ShopID: &locked.ShopID}, map[string]any{"userAgent": pilotUserAgent(c)}); err != nil {
@@ -156,7 +156,7 @@ func confirmFinalPayment(db *gorm.DB, cfg config) echo.HandlerFunc {
 			if order.FinalPaymentConfirmedAt != nil {
 				return nil
 			}
-			if order.InitialPaymentAmount == nil || order.FinalPaymentRequestedAt == nil || order.FinalReceiptFilePath == "" || order.Status == "cancelled" {
+			if order.InitialPaymentAmount == nil || order.FinalPaymentRequestedAt == nil || order.FinalReceiptFilePath == "" || order.FinalReceiptRejectionReason != "" || order.Status == "cancelled" {
 				return echo.NewHTTPError(http.StatusConflict, "رسید پرداخت نهایی هنوز آماده تأیید نیست.")
 			}
 			now := time.Now()

@@ -83,6 +83,8 @@ type Product struct {
 }
 
 type Order struct {
+	ReceiptRejectionReason         string
+	FinalReceiptRejectionReason    string
 	ID                             uint   `gorm:"primaryKey"`
 	CreateKey                      string `gorm:"not null;uniqueIndex"`
 	CreateFingerprint              string `gorm:"not null"`

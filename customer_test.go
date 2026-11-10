@@ -142,8 +142,8 @@ func TestCustomerSubmissionRequiresReceipt(t *testing.T) {
 	if response := multipartRequest(e, http.MethodPost, "/api/o/wrong-token/details", validCustomerFields(), "receipt.png", png); response.Code != http.StatusNotFound {
 		t.Fatalf("wrong token returned %d", response.Code)
 	}
-	if response := multipartRequest(e, http.MethodPost, "/api/o/"+order.SecretToken+"/receipt", nil, "receipt.png", png); response.Code != http.StatusNotFound {
-		t.Fatalf("removed later receipt endpoint returned %d", response.Code)
+	if response := multipartRequest(e, http.MethodPost, "/api/o/"+order.SecretToken+"/receipt", nil, "receipt.png", png); response.Code != http.StatusConflict {
+		t.Fatalf("replacement without rejection returned %d", response.Code)
 	}
 }
 

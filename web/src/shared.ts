@@ -87,6 +87,10 @@ export type PublicOrder = {
   paymentInstructions: string;
   customerSubmitted: boolean;
   customerSubmissionAllowed: boolean;
+  receiptRejectionReason: string;
+  finalReceiptRejectionReason: string;
+  receiptReplacementAllowed: boolean;
+  finalReceiptReplacementAllowed: boolean;
   receiptUploaded: boolean;
   finalPaymentRequested: boolean;
   finalPaymentCardNumber?: string;
@@ -150,6 +154,10 @@ export type AdminOrder = {
   customerPostalCode: string;
   customerNote: string;
   customerSubmitted: boolean;
+  receiptRejectionReason: string;
+  finalReceiptRejectionReason: string;
+  receiptReplacementAllowed: boolean;
+  finalReceiptReplacementAllowed: boolean;
   receiptUploaded: boolean;
   receiptUrl?: string;
   finalPaymentRequested: boolean;

@@ -1,4 +1,4 @@
-import { BadgeCheck, Clipboard, ClipboardCheck, CreditCard, LoaderCircle, RefreshCw, Send, Share2 } from "lucide-react";
+import { ChevronDown, Pencil, BadgeCheck, Clipboard, ClipboardCheck, CreditCard, LoaderCircle, RefreshCw, Send, Share2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { NavLink, useLocation, useParams } from "react-router";
 import { CopyButton, ErrorNotice } from "../components";
@@ -30,6 +30,11 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
   const { orderID = "" } = useParams();
   const location = useLocation();
   const [order, setOrder] = useState<AdminOrder | null>(null);
+  const [received, setReceived] = useState("");
+  const [editingPayment, setEditingPayment] = useState(false);
+  const [paymentSaved, setPaymentSaved] = useState(false);
+  const [rejection, setRejection] = useState("");
+  const [finalRejection, setFinalRejection] = useState("");
   const [date, setDate] = useState("");
   const [status, setStatus] = useState("");
   const [tracking, setTracking] = useState("");
@@ -41,7 +46,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
   const [editingInternal, setEditingInternal] = useState(false);
   const [linkRotated, setLinkRotated] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<"" | "status" | "date" | "tracking" | "customer" | "internal" | "link" | "requestFinal" | "confirmFinal">("");
+  const [saving, setSaving] = useState<"" | "status" | "date" | "tracking" | "customer" | "internal" | "link" | "requestFinal" | "confirmFinal" | "paymentCorrection">("");
   const [finalCopyState, setFinalCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [messageState, setMessageState] = useState<"idle" | "copied" | "shared" | "failed">("idle");
   const [reminderCopyState, setReminderCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -52,6 +57,8 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
     const controller = new AbortController();
     setLoading(true);
     setOrder(null);
+    setEditingPayment(false);
+    setPaymentSaved(false);
     setError("");
     setLinkRotated(false);
     setFinalCopyState("idle");
@@ -210,10 +217,35 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
     }
   }
 
+  async function paymentAction(path: string, body: object) {
+    if (!order || saving) return;
+    setSaving("paymentCorrection"); setError("");
+    try {
+      const updated = await api<AdminOrder>(`/api/orders/${order.id}/${path}`, { method: "POST", body: JSON.stringify(body) });
+      setOrder(updated);
+      if (path === "receipt/reject") setRejection("");
+      if (path === "final-payment/receipt/reject") setFinalRejection("");
+      if (path === "initial-payment/amount") {
+        setEditingPayment(false); setPaymentSaved(true); setReceived(""); setFinalCopyState("idle");
+      }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "تغییر ثبت نشد."); }
+    finally { setSaving(""); }
+  }
+
+  const receivedAmount = Number(received);
+  const paymentAmountChanged = Boolean(order && Number.isSafeInteger(receivedAmount) && receivedAmount > 0 && receivedAmount <= order.amount && receivedAmount !== (order.initialPaymentAmount ?? order.amount) && !(order.finalPaymentRequested && receivedAmount === order.amount));
+
+  function savePaymentAmount(event: FormEvent) {
+    event.preventDefault();
+    if (!paymentAmountChanged) return;
+    void paymentAction("initial-payment/amount", { amount: receivedAmount });
+  }
+
   if (loading) return <div className="grid min-h-[65dvh] place-items-center"><LoaderCircle className="size-7 animate-spin text-teal" aria-label="در حال دریافت سفارش" /></div>;
   if (!order) return <section className="page-content"><ErrorNotice>{error || "سفارش پیدا نشد."}</ErrorNotice></section>;
   const finalRequestAllowed = order.customerSubmitted
     && order.receiptUploaded
+    && !order.receiptRejectionReason
     && order.history.some((entry) => entry.newStatus === "paid")
     && ["paid", "preparing", "shipped"].includes(order.status);
   const awaitingCustomer = order.status === "waiting_info" && !order.customerSubmitted;
@@ -251,7 +283,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
             const infoAlreadySubmitted = value === "waiting_info" && order.customerSubmitted;
             const missingReceipt = value === "waiting_payment" && !order.receiptUploaded;
             const shownLabel = order.initialPaymentAmount && value === "paid" ? "پرداخت اول تأیید شده" : label;
-            return <option key={value} value={value} disabled={infoAlreadySubmitted || missingReceipt}>{shownLabel}{infoAlreadySubmitted ? " (اطلاعات ثبت شده)" : missingReceipt ? " (نیازمند رسید)" : ""}</option>;
+            return <option key={value} value={value} disabled={infoAlreadySubmitted || missingReceipt || (Boolean(order.receiptRejectionReason) && value !== order.status && value !== "cancelled")}>{shownLabel}{infoAlreadySubmitted ? " (اطلاعات ثبت شده)" : missingReceipt ? " (نیازمند رسید)" : ""}</option>;
           })}
         </select>
         <button className="primary-button mt-3 w-full" type="button" onClick={() => saveChanges("status", { status })} disabled={Boolean(saving) || status === order.status}>
@@ -343,7 +375,36 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
               <a className="secondary-button mt-3 w-full" href={order.receiptUrl} target="_blank" rel="noreferrer">نمایش در اندازه کامل</a>
             </>
           ) : <p className="mt-2 text-sm text-ink/65">رسیدی بارگذاری نشده است.</p>}
+          {order.receiptRejectionReason && <p className="mt-3 text-sm text-error">دلیل رد رسید: {order.receiptRejectionReason}</p>}
+          {order.status === "waiting_payment" && order.receiptUploaded && !order.receiptRejectionReason && !order.history.some((h) => h.newStatus === "paid") && <details className="group mt-4 border-t border-ledger pt-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink/65 focus-visible:outline-2 focus-visible:outline-teal [&::-webkit-details-marker]:hidden"><RefreshCw className="size-4" aria-hidden="true" /><span className="flex-1">درخواست اصلاح رسید</span><ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
+            <p className="mb-3 mt-2 text-xs leading-6 text-ink/60">اگر تصویر رسید اشتباه یا ناخواناست، دلیل را برای مشتری بنویسید تا بتواند تصویر جدید بفرستد.</p>
+            <label htmlFor="rejection-reason" className="text-sm font-bold">دلیل رد رسید (برای مشتری نمایش داده می‌شود)</label>
+            <textarea id="rejection-reason" className="field mt-2" maxLength={500} value={rejection} onChange={(e) => setRejection(e.target.value)} />
+            <button className="secondary-button mt-3 w-full" disabled={Boolean(saving) || !rejection.trim()} onClick={() => paymentAction("receipt/reject", { reason: rejection })}>رد رسید و درخواست ارسال دوباره</button>
+          </details>}
         </div>
+        {order.customerSubmitted && order.receiptUploaded && !order.receiptRejectionReason && !order.finalReceiptUploaded && !order.finalPaymentConfirmed && ["waiting_payment", "paid", "preparing", "shipped"].includes(order.status) && <div className="border-t border-ledger p-5">
+          <button type="button" className="flex min-h-11 w-full items-center gap-2 text-right text-sm font-bold text-ink/65 transition-colors hover:text-teal focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal" aria-expanded={editingPayment} aria-controls="payment-correction" disabled={Boolean(saving)} onClick={() => {
+            setReceived(String(order.initialPaymentAmount ?? order.amount)); setPaymentSaved(false); setEditingPayment(!editingPayment);
+          }}><Pencil className="size-4" aria-hidden="true" /><span className="flex-1">اصلاح مبلغ پرداخت</span><span className="rounded-full bg-ledger px-2 py-1 text-[10px] text-ink/55">اختیاری</span><ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${editingPayment ? "rotate-180" : ""}`} aria-hidden="true" /></button>
+          {paymentSaved && <p className="mt-2 text-sm font-bold text-teal" role="status">مبلغ پرداخت اصلاح شد؛ وضعیت سفارش تغییر نکرد.</p>}
+          {editingPayment && <form id="payment-correction" className="mt-2 rounded-2xl border border-ledger bg-ledger/30 p-4" onSubmit={savePaymentAmount}>
+            <p className="mb-3 text-xs leading-6 text-ink/65">فقط اگر مبلغ واریزی با مبلغ ثبت‌شده متفاوت است، آن را اصلاح کنید. تأیید پرداخت از بخش وضعیت سفارش انجام می‌شود.</p>
+            <label className="text-sm font-bold" htmlFor="received-amount">مبلغ واقعی دریافت‌شده (تومان)</label>
+            <input id="received-amount" className="field mt-2" inputMode="numeric" autoFocus value={received} disabled={Boolean(saving)} onChange={(e) => setReceived(normalizeDigits(e.target.value))} />
+            <p className="mt-2 text-xs leading-6 text-ink/60">مبلغ ثبت‌شده: {persianNumber(order.initialPaymentAmount ?? order.amount)} تومان</p>
+            {Number.isSafeInteger(Number(received)) && Number(received) > 0 && Number(received) <= order.amount && <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-ledger pt-3"><p className="text-xs font-bold text-ink/60">باقی‌مانده پس از اصلاح</p><p className="font-black text-teal">{persianNumber(order.amount - Number(received))} <span className="text-xs font-normal">تومان</span></p></div>}
+            <div className="mt-4 flex gap-2">
+              <button type="submit" className="primary-button flex-1" disabled={Boolean(saving) || !paymentAmountChanged}>
+                {saving === "paymentCorrection" ? "در حال ذخیره…" : "ذخیره اصلاح مبلغ"}
+              </button>
+              <button type="button" className="secondary-button" disabled={Boolean(saving)} onClick={() => setEditingPayment(false)}>انصراف</button>
+            </div>
+            {order.finalPaymentRequested && <p className="mt-3 text-xs leading-6 text-ink/65">پس از اصلاح، پیام مبلغ جدید را برای مشتری بفرستید.</p>}
+          </form>}
+        </div>}
+
         {order.initialPaymentAmount && (
           <div className="border-t-2 border-dashed border-saffron/45 bg-saffron/6 p-5">
             <div className="flex items-center justify-between gap-3"><p className="font-black">پرداخت نهایی</p>{order.finalPaymentConfirmed && <span className="rounded-full bg-teal px-3 py-1 text-xs font-black text-white">تسویه شد</span>}</div>
@@ -377,9 +438,17 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
                       <a className="secondary-button mt-3 w-full" href={order.finalReceiptUrl} target="_blank" rel="noreferrer">نمایش در اندازه کامل</a>
                     </>
                   ) : <p className="mt-2 text-sm leading-7 text-ink/65">مشتری هنوز رسید نهایی را از لینک سفارش نفرستاده است.</p>}
+                  {order.finalReceiptRejectionReason && <p className="mt-3 text-sm text-error">دلیل رد رسید نهایی: {order.finalReceiptRejectionReason}</p>}
+                  {order.finalReceiptUploaded && !order.finalPaymentConfirmed && !order.finalReceiptRejectionReason && order.status !== "cancelled" && <details className="group mt-4 border-t border-ledger pt-3">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink/65 focus-visible:outline-2 focus-visible:outline-teal [&::-webkit-details-marker]:hidden"><RefreshCw className="size-4" aria-hidden="true" /><span className="flex-1">درخواست اصلاح رسید نهایی</span><ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></summary>
+                    <p className="mb-3 mt-2 text-xs leading-6 text-ink/60">اگر تصویر رسید اشتباه یا ناخواناست، دلیل را برای مشتری بنویسید تا بتواند تصویر جدید بفرستد.</p>
+                    <label htmlFor="final-rejection-reason" className="text-sm font-bold">دلیل رد رسید نهایی (برای مشتری نمایش داده می‌شود)</label>
+                    <textarea id="final-rejection-reason" className="field mt-2" maxLength={500} value={finalRejection} onChange={(e) => setFinalRejection(e.target.value)} />
+                    <button className="secondary-button mt-3 w-full" disabled={Boolean(saving) || !finalRejection.trim()} onClick={() => paymentAction("final-payment/receipt/reject", { reason: finalRejection })}>رد رسید و درخواست ارسال دوباره</button>
+                  </details>}
                 </div>
                 {order.finalReceiptUploaded && !order.finalPaymentConfirmed && (
-                  <button className="primary-button mt-4 w-full" type="button" onClick={confirmFinalPayment} disabled={Boolean(saving) || order.status === "cancelled"}>
+                  <button className="primary-button mt-4 w-full" type="button" onClick={confirmFinalPayment} disabled={Boolean(saving) || order.status === "cancelled" || Boolean(order.finalReceiptRejectionReason)}>
                     {saving === "confirmFinal" ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <BadgeCheck className="size-5" aria-hidden="true" />}
                     {saving === "confirmFinal" ? "در حال تأیید…" : "تأیید پرداخت نهایی"}
                   </button>

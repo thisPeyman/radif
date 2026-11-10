@@ -429,6 +429,9 @@ func updateOrder(db *gorm.DB, cfg config) echo.HandlerFunc {
 			trackingAdded := input.ShipmentTrackingCode != nil && order.ShipmentTrackingCode == "" && *input.ShipmentTrackingCode != ""
 			previousStatus := order.Status
 			if statusChanged {
+				if order.ReceiptRejectionReason != "" && *input.Status != "cancelled" {
+					return echo.NewHTTPError(http.StatusConflict, "ابتدا رسید جایگزین را دریافت کنید.")
+				}
 				if *input.Status == waitingInfoStatus && order.CustomerSubmittedAt != nil {
 					return echo.NewHTTPError(http.StatusConflict, "اطلاعات مشتری قبلاً ثبت شده است و سفارش نمی‌تواند در انتظار اطلاعات باشد.")
 				}
@@ -626,8 +629,8 @@ func workQueue(db *gorm.DB) echo.HandlerFunc {
 		today := now.In(iranTime).Format("2006-01-02")
 		var orders []Order
 		if err := db.Preload("Items.Product").Where(`shop_id = ? AND (
-			(initial_payment_amount IS NOT NULL AND final_payment_requested_at IS NOT NULL AND final_receipt_file_path <> '' AND final_payment_confirmed_at IS NULL AND status <> 'cancelled') OR
-			status = ? OR
+			(initial_payment_amount IS NOT NULL AND final_payment_requested_at IS NOT NULL AND final_receipt_file_path <> '' AND final_receipt_rejection_reason = '' AND final_payment_confirmed_at IS NULL AND status <> 'cancelled') OR
+			(status = ? AND receipt_rejection_reason = '') OR
 			(status IN ? AND estimated_delivery_date <= ?) OR
 			(status = ? AND customer_submitted_at IS NULL AND created_at <= ?)
 		)`, shop.ID, waitingPaymentStatus, []string{"paid", "preparing"}, today, waitingInfoStatus, now.Add(-48*time.Hour)).Find(&orders).Error; err != nil {
@@ -657,9 +660,9 @@ func workQueue(db *gorm.DB) echo.HandlerFunc {
 				item.ProductSummary = "سفارش بدون محصول"
 			}
 			switch {
-			case order.InitialPaymentAmount != nil && order.FinalPaymentRequestedAt != nil && order.FinalReceiptFilePath != "" && order.FinalPaymentConfirmedAt == nil && order.Status != "cancelled":
+			case order.InitialPaymentAmount != nil && order.FinalPaymentRequestedAt != nil && order.FinalReceiptFilePath != "" && order.FinalReceiptRejectionReason == "" && order.FinalPaymentConfirmedAt == nil && order.Status != "cancelled":
 				item.Action, item.priority = "review_final_payment", 0
-			case order.Status == waitingPaymentStatus:
+			case order.Status == waitingPaymentStatus && order.ReceiptRejectionReason == "":
 				item.Action, item.priority = "review_initial_payment", 1
 			case order.Status == "paid":
 				item.Action, item.priority = "start_preparing", 3
@@ -749,8 +752,12 @@ func adminOrderResponse(c echo.Context, cfg config, order Order) error {
 		"customerFullName": order.CustomerFullName, "customerMobile": order.CustomerMobile,
 		"customerAddress": order.CustomerAddress, "customerPostalCode": order.CustomerPostalCode,
 		"customerNote": order.CustomerNote, "customerSubmitted": order.CustomerSubmittedAt != nil,
-		"receiptUploaded":      order.ReceiptFilePath != "",
-		"shipmentTrackingCode": order.ShipmentTrackingCode, "history": history,
+		"receiptRejectionReason":         order.ReceiptRejectionReason,
+		"finalReceiptRejectionReason":    order.FinalReceiptRejectionReason,
+		"receiptReplacementAllowed":      order.ReceiptRejectionReason != "" && order.Status == waitingPaymentStatus,
+		"finalReceiptReplacementAllowed": order.FinalReceiptRejectionReason != "" && order.Status != "cancelled" && order.FinalPaymentConfirmedAt == nil,
+		"receiptUploaded":                order.ReceiptFilePath != "",
+		"shipmentTrackingCode":           order.ShipmentTrackingCode, "history": history,
 		"createdAt": order.CreatedAt, "updatedAt": order.UpdatedAt, "customerSubmittedAt": order.CustomerSubmittedAt,
 		"customerUrl":              cfg.appOrigin + "/o/" + order.SecretToken,
 		"finalPaymentRequested":    order.FinalPaymentRequestedAt != nil,
@@ -921,24 +928,28 @@ func publicOrderResponse(c echo.Context, status int, order Order) error {
 		paymentInstructions = order.Shop.PaymentInstructions
 	}
 	response := map[string]any{
-		"orderCode":                 fmt.Sprintf("#%d", order.ID),
-		"shop":                      map[string]any{"name": order.Shop.Name, "logoPath": order.Shop.LogoPath},
-		"items":                     items,
-		"amount":                    order.Amount,
-		"status":                    order.Status,
-		"estimatedDeliveryDate":     order.EstimatedDeliveryDate,
-		"paymentCardNumber":         paymentCardNumber,
-		"paymentIban":               paymentIBAN,
-		"paymentInstructions":       paymentInstructions,
-		"customerSubmitted":         submitted,
-		"customerSubmissionAllowed": !submitted && order.Status == waitingInfoStatus,
-		"receiptUploaded":           receiptUploaded,
-		"shipmentTrackingCode":      order.ShipmentTrackingCode,
-		"updatedAt":                 order.UpdatedAt,
-		"history":                   history,
-		"finalPaymentRequested":     order.FinalPaymentRequestedAt != nil,
-		"finalReceiptUploaded":      order.FinalReceiptFilePath != "",
-		"finalPaymentConfirmed":     order.FinalPaymentConfirmedAt != nil,
+		"orderCode":                      fmt.Sprintf("#%d", order.ID),
+		"shop":                           map[string]any{"name": order.Shop.Name, "logoPath": order.Shop.LogoPath},
+		"items":                          items,
+		"amount":                         order.Amount,
+		"status":                         order.Status,
+		"estimatedDeliveryDate":          order.EstimatedDeliveryDate,
+		"paymentCardNumber":              paymentCardNumber,
+		"paymentIban":                    paymentIBAN,
+		"paymentInstructions":            paymentInstructions,
+		"customerSubmitted":              submitted,
+		"customerSubmissionAllowed":      !submitted && order.Status == waitingInfoStatus,
+		"receiptRejectionReason":         order.ReceiptRejectionReason,
+		"finalReceiptRejectionReason":    order.FinalReceiptRejectionReason,
+		"receiptReplacementAllowed":      order.ReceiptRejectionReason != "" && order.Status == waitingPaymentStatus,
+		"finalReceiptReplacementAllowed": order.FinalReceiptRejectionReason != "" && order.Status != "cancelled" && order.FinalPaymentConfirmedAt == nil,
+		"receiptUploaded":                receiptUploaded,
+		"shipmentTrackingCode":           order.ShipmentTrackingCode,
+		"updatedAt":                      order.UpdatedAt,
+		"history":                        history,
+		"finalPaymentRequested":          order.FinalPaymentRequestedAt != nil,
+		"finalReceiptUploaded":           order.FinalReceiptFilePath != "",
+		"finalPaymentConfirmed":          order.FinalPaymentConfirmedAt != nil,
 	}
 	if order.OriginalAmount != nil {
 		response["originalAmount"] = *order.OriginalAmount

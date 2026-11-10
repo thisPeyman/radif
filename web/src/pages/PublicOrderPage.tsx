@@ -207,7 +207,16 @@ export default function PublicOrderPage() {
 
   const initialPaymentConfirmed = Boolean(order?.history.some((entry) => entry.status === "paid"));
   const initialPaymentActive = Boolean(order?.initialPaymentAmount && !order.customerSubmitted && order.customerSubmissionAllowed);
-  const finalPaymentActive = Boolean(order?.initialPaymentAmount && order.customerSubmitted && order.finalPaymentRequested && !order.finalReceiptUploaded && !order.finalPaymentConfirmed && order.status !== "cancelled");
+  const finalPaymentActive = Boolean(order?.initialPaymentAmount && order.customerSubmitted && order.finalPaymentRequested && (!order.finalReceiptUploaded || order.finalReceiptReplacementAllowed) && !order.finalPaymentConfirmed && order.status !== "cancelled");
+  async function replaceReceipt(event: FormEvent) {
+    event.preventDefault(); if (!receipt || pending) return;
+    setPending(true); setReceiptError("");
+    const form = new FormData(); form.set("receipt", receipt);
+    try { setOrder(await api<PublicOrder>(`/api/o/${encodeURIComponent(token)}/receipt`, { method: "POST", body: form })); setReceipt(null); }
+    catch (reason) { setReceiptError(reason instanceof Error ? reason.message : "رسید ارسال نشد."); }
+    finally { setPending(false); }
+  }
+
   const paymentIban = order?.customerSubmitted && order.finalPaymentRequested ? order.finalPaymentIban : order?.paymentIban;
 
   return (
@@ -238,7 +247,7 @@ export default function PublicOrderPage() {
           <section className="mt-7 border-r-4 border-teal bg-white px-5 py-4 shadow-sm">
             <p className="text-xs font-bold text-ink/70">وضعیت سفارش</p>
             <p className="mt-1 text-lg font-black text-teal">{order.initialPaymentAmount && order.status === "paid" ? "پرداخت اول تأیید شد" : publicStatusLabels[order.status] ?? order.status}</p>
-            {order.status === "waiting_payment" && order.receiptUploaded && <p className="mt-2 text-sm text-ink/70">فروشگاه در حال بررسی {order.initialPaymentAmount ? "رسید پرداخت اول" : "رسید پرداخت"} شماست.</p>}
+            {order.status === "waiting_payment" && order.receiptUploaded && !order.receiptReplacementAllowed && <p className="mt-2 text-sm text-ink/70">فروشگاه در حال بررسی {order.initialPaymentAmount ? "رسید پرداخت اول" : "رسید پرداخت"} شماست.</p>}
             {order.customerSubmitted && <p className="mt-2 text-xs text-ink/60">آخرین به‌روزرسانی: {persianDateTime(order.updatedAt)}</p>}
           </section>
 
@@ -291,7 +300,7 @@ export default function PublicOrderPage() {
                     <div className="flex items-center justify-between gap-3">
                       <p className="font-black">پرداخت اول</p>
                       <span className={`rounded-full px-2.5 py-1 text-xs font-black ${initialPaymentActive ? "bg-saffron text-ink" : initialPaymentConfirmed ? "bg-teal text-white" : "bg-white text-ink/60"}`}>
-                        {initialPaymentActive ? "الان پرداخت کنید" : initialPaymentConfirmed ? "تأیید شد" : order.customerSubmitted ? "رسید در حال بررسی" : "بسته شده"}
+                        {initialPaymentActive ? "الان پرداخت کنید" : initialPaymentConfirmed ? "تأیید شد" : order.receiptReplacementAllowed ? "نیاز به اصلاح رسید" : order.customerSubmitted ? "رسید در حال بررسی" : "بسته شده"}
                       </span>
                     </div>
                     <p className="mt-2 text-xl font-black">{persianNumber(order.initialPaymentAmount)} <span className="text-sm">تومان</span></p>
@@ -311,7 +320,7 @@ export default function PublicOrderPage() {
                     <div className="flex items-center justify-between gap-3">
                       <p className="font-black">پرداخت نهایی</p>
                       <span className={`rounded-full px-2.5 py-1 text-xs font-black ${finalPaymentActive ? "bg-saffron text-ink" : order.finalPaymentConfirmed ? "bg-teal text-white" : order.finalReceiptUploaded ? "bg-saffron/40 text-ink" : "bg-white text-ink/60"}`}>
-                        {order.status === "cancelled" ? "بسته شده" : order.finalPaymentConfirmed ? "تسویه شد" : order.finalReceiptUploaded ? "رسید در حال بررسی" : finalPaymentActive ? "الان پرداخت کنید" : "پس از آماده‌سازی"}
+                        {order.status === "cancelled" ? "بسته شده" : order.finalPaymentConfirmed ? "تسویه شد" : order.finalReceiptReplacementAllowed ? "نیاز به اصلاح رسید" : order.finalReceiptUploaded ? "رسید در حال بررسی" : finalPaymentActive ? "الان پرداخت کنید" : "پس از آماده‌سازی"}
                       </span>
                     </div>
                     <p className="mt-2 text-xl font-black">{persianNumber(order.finalPaymentAmount ?? 0)} <span className="text-sm">تومان</span></p>
@@ -363,7 +372,7 @@ export default function PublicOrderPage() {
           )}
           {amountCopyState === "failed" && <p className="mt-2 text-sm text-error" role="alert">کپی خودکار ممکن نشد؛ دوباره تلاش کنید.</p>}
 
-          {(!order.initialPaymentAmount || !order.customerSubmitted || (order.finalPaymentRequested && !order.finalReceiptUploaded && !order.finalPaymentConfirmed && order.status !== "cancelled")) && <section className="mt-6 rounded-3xl border border-ledger bg-white p-5">
+          {(!order.initialPaymentAmount || !order.customerSubmitted || (order.finalPaymentRequested && (!order.finalReceiptUploaded || order.finalReceiptReplacementAllowed) && !order.finalPaymentConfirmed && order.status !== "cancelled")) && <section className="mt-6 rounded-3xl border border-ledger bg-white p-5">
             <h2 className="text-sm font-black">{order.initialPaymentAmount ? order.customerSubmitted ? "پرداخت نهایی" : "پرداخت اول" : "اطلاعات پرداخت فروشگاه"}</h2>
             <p className="mt-2 text-sm leading-7 text-ink/70">{order.initialPaymentAmount ? `مبلغ ${persianNumber(order.customerSubmitted ? order.finalPaymentAmount ?? 0 : order.initialPaymentAmount)} تومان را به ${paymentIban ? "یکی از شماره‌های زیر" : "شماره کارت زیر"} واریز کنید.` : `مبلغ سفارش را به ${paymentIban ? "یکی از شماره‌های زیر" : "شماره کارت زیر"} واریز کنید.`}</p>
             <button
@@ -394,33 +403,52 @@ export default function PublicOrderPage() {
               </span>
               <strong className="mt-2 block select-all whitespace-nowrap text-center text-[clamp(0.68rem,3.3vw,0.875rem)] font-black tracking-normal" dir="ltr">{formatIBAN(paymentIban)}</strong>
             </button>}
-            <p className="mt-3 whitespace-pre-wrap text-sm font-bold leading-7 text-ink/80">{order.customerSubmitted && order.finalPaymentRequested ? order.finalPaymentInstructions : order.paymentInstructions}</p>
+            {(order.customerSubmitted && order.finalPaymentRequested ? order.finalPaymentInstructions : order.paymentInstructions)?.trim() && <aside className="mt-4 border-t border-ledger pt-4" aria-label="توضیحات پرداخت فروشگاه">
+              <h3 className="flex items-center gap-2 text-xs font-black text-ink/55"><MessageCircle className="size-4" aria-hidden="true" />توضیحات پرداخت فروشگاه</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-ink/80">{order.customerSubmitted && order.finalPaymentRequested ? order.finalPaymentInstructions : order.paymentInstructions}</p>
+            </aside>}
             {copyState === "failed" && <p className="mt-2 text-sm text-error" role="alert">کپی خودکار ممکن نشد؛ شماره کارت بالا را نگه دارید و انتخاب کنید.</p>}
             {ibanCopyState === "failed" && <p className="mt-2 text-sm text-error" role="alert">کپی خودکار ممکن نشد؛ شماره شبا بالا را نگه دارید و انتخاب کنید.</p>}
           </section>}
 
           {order.initialPaymentAmount && order.customerSubmitted && order.finalPaymentRequested && !order.finalPaymentConfirmed && (
-            order.finalReceiptUploaded ? (
+            order.finalReceiptUploaded && !order.finalReceiptReplacementAllowed ? (
               <section className="mt-5 rounded-3xl border border-saffron/40 bg-saffron/10 p-5" aria-live="polite">
                 <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-saffron text-ink"><ClipboardCheck className="size-5" aria-hidden="true" /></span><div><h2 className="font-black">رسید نهایی ارسال شد</h2><p className="mt-1 text-sm text-ink/65">فروشگاه در حال بررسی پرداخت نهایی است.</p></div></div>
               </section>
             ) : order.status !== "cancelled" ? (
               <form className="mt-5 rounded-3xl border-2 border-saffron/55 bg-white p-5 shadow-sm" onSubmit={submitFinalReceipt}>
                 <p className="text-xs font-black text-saffron">مرحله دوم</p>
-                <h2 className="mt-1 text-xl font-black">رسید پرداخت نهایی را بفرستید</h2>
-                <p className="mt-2 text-sm leading-7 text-ink/70">پس از واریز، تصویر رسید را بررسی و همین‌جا ثبت کنید.</p>
+                <h2 className="mt-1 text-xl font-black">{order.finalReceiptReplacementAllowed ? "رسید نهایی نیاز به اصلاح دارد" : "رسید پرداخت نهایی را بفرستید"}</h2>
+                {order.finalReceiptReplacementAllowed ? <aside className="mt-4 rounded-2xl border-r-4 border-saffron bg-saffron/10 p-4" aria-label="توضیح فروشگاه درباره رسید نهایی">
+                  <h3 className="flex items-center gap-2 text-xs font-black text-ink/60"><MessageCircle className="size-4" aria-hidden="true" />توضیح فروشگاه</h3>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7">{order.finalReceiptRejectionReason}</p>
+                </aside> : <p className="mt-2 text-sm leading-7 text-ink/70">پس از واریز، تصویر رسید را بررسی و همین‌جا ثبت کنید.</p>}
+                {order.finalReceiptReplacementAllowed && <p className="mt-4 text-sm leading-7 text-ink/70">توضیح فروشگاه را بخوانید و تصویر رسید صحیح را جایگزین کنید.</p>}
                 <div className="mt-4"><ReceiptPicker id="final-payment-receipt" file={finalReceipt} onChange={(file) => { setFinalReceipt(file); setFinalReceiptError(""); }} /></div>
                 {finalReceiptError && <p className="mt-2 text-sm text-error" role="alert">{finalReceiptError}</p>}
-                <p className="mt-2 text-xs leading-6 text-ink/60">رسید پس از ارسال قابل جایگزینی نیست.</p>
+                <p className="mt-2 text-xs leading-6 text-ink/60">جایگزینی رسید پس از ارسال، با درخواست فروشگاه امکان‌پذیر است.</p>
                 {finalError && <div className="mt-3"><ErrorNotice>{finalError}</ErrorNotice></div>}
                 <button className="primary-button mt-4 w-full" type="submit" disabled={finalPending}>
                   {finalPending ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <Check className="size-5" aria-hidden="true" />}
-                  {finalPending ? "در حال ارسال…" : "ارسال رسید پرداخت نهایی"}
+                  {finalPending ? "در حال ارسال…" : order.finalReceiptReplacementAllowed ? "ارسال رسید جایگزین" : "ارسال رسید پرداخت نهایی"}
                 </button>
               </form>
             ) : null
           )}
 
+          {order.receiptReplacementAllowed && <form className="mt-5 rounded-3xl border border-saffron/45 bg-white p-5 shadow-sm" onSubmit={replaceReceipt}>
+            <p className="text-xs font-bold text-ink/55">اصلاح رسید پرداخت</p>
+            <h2 className="mt-1 text-xl font-black">رسید شما نیاز به اصلاح دارد</h2>
+            <aside className="mt-4 rounded-2xl border-r-4 border-saffron bg-saffron/10 p-4" aria-label="توضیح فروشگاه درباره رسید">
+              <h3 className="flex items-center gap-2 text-xs font-black text-ink/60"><MessageCircle className="size-4" aria-hidden="true" />توضیح فروشگاه</h3>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7">{order.receiptRejectionReason}</p>
+            </aside>
+            <p className="mt-4 text-sm leading-7 text-ink/70">توضیح فروشگاه را بخوانید و تصویر رسید صحیح را جایگزین کنید. اطلاعات تحویل شما ثبت شده است.</p>
+            <div className="mt-4"><ReceiptPicker id="replacement-receipt" file={receipt} onChange={(file) => { setReceipt(file); setReceiptError(""); }} /></div>
+            {receiptError && <p className="mt-2 text-sm text-error" role="alert">{receiptError}</p>}
+            <button className="primary-button mt-4 w-full" disabled={pending || !receipt}>{pending ? "در حال ارسال…" : "ارسال رسید جایگزین"}</button>
+          </form>}
           {order.customerSubmissionAllowed && (
             <form className="mt-8 space-y-5" onSubmit={submitDetails} onFocusCapture={startForm} noValidate>
               <div>
@@ -521,7 +549,7 @@ export default function PublicOrderPage() {
                   <p className="mt-1 text-sm text-ink/70">فروشگاه سفارش شما را بررسی می‌کند.</p>
                 </div>
               </div>
-              <p className="mt-4 border-t border-teal/15 pt-4 text-sm font-bold">{order.receiptUploaded ? order.initialPaymentAmount ? "رسید پرداخت اول بارگذاری شده است." : "رسید پرداخت بارگذاری شده است." : "هنوز رسیدی بارگذاری نشده است."}</p>
+              <p className="mt-4 border-t border-teal/15 pt-4 text-sm font-bold">{order.receiptReplacementAllowed ? "در انتظار تصویر جایگزین رسید هستیم." : order.receiptUploaded ? order.initialPaymentAmount ? "رسید پرداخت اول بارگذاری شده است." : "رسید پرداخت بارگذاری شده است." : "هنوز رسیدی بارگذاری نشده است."}</p>
               {order.customerSummary && (
                 <dl className="mt-4 grid gap-3 border-t border-teal/15 pt-4 text-sm">
                   <div><dt className="text-xs font-bold text-ink/60">گیرنده</dt><dd className="mt-1 font-bold">{order.customerSummary.fullName}</dd></div>
