@@ -2,6 +2,7 @@ import { Archive, LoaderCircle, Package, Pencil, Plus, RotateCcw } from "lucide-
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router";
 import { ErrorNotice, ProductImage } from "../components";
+import { useListOrigin, useListPosition } from "../listNavigation";
 import { api, persianNumber, type Product, type Shop } from "../shared";
 
 function sortProducts(products: Product[]) {
@@ -13,6 +14,8 @@ export default function ProductsPage({ shop }: { shop: Shop }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [changing, setChanging] = useState<number>();
+  const listOrigin = useListOrigin("/products");
+  useListPosition(!loading && (!error || products.length > 0));
 
   function loadProducts() {
     setLoading(true);
@@ -48,7 +51,7 @@ export default function ProductsPage({ shop }: { shop: Shop }) {
           <h1 className="page-title">محصول‌ها</h1>
           {!loading && <p className="mt-2 text-sm font-bold text-ink/65">{persianNumber(activeCount)} فعال از {persianNumber(products.length)} محصول</p>}
         </div>
-        <NavLink className="grid size-12 shrink-0 place-items-center rounded-2xl bg-saffron text-ink shadow-sm" to="/products/new" aria-label="محصول جدید">
+        <NavLink className="grid size-12 shrink-0 place-items-center rounded-2xl bg-saffron text-ink shadow-sm" to="/products/new" state={listOrigin} aria-label="محصول جدید">
           <Plus className="size-6" strokeWidth={2.5} />
         </NavLink>
       </div>
@@ -59,7 +62,7 @@ export default function ProductsPage({ shop }: { shop: Shop }) {
           <Package className="mx-auto size-9 text-teal" />
           <h2 className="mt-4 text-lg font-black">اولین محصول را بسازید</h2>
           <p className="mt-2 text-sm leading-7 text-ink/65">نام، قیمت و تصویر را یک‌بار ثبت کنید تا ساخت سفارش سریع‌تر شود.</p>
-          <NavLink className="primary-button mt-6 w-full" to="/products/new"><Plus className="size-5" />ساخت محصول</NavLink>
+          <NavLink className="primary-button mt-6 w-full" to="/products/new" state={listOrigin}><Plus className="size-5" />ساخت محصول</NavLink>
         </div>
       )}
       <div className="mt-7 space-y-3" aria-live="polite">
@@ -79,7 +82,7 @@ export default function ProductsPage({ shop }: { shop: Shop }) {
                 </div>
               </div>
               <div className="grid grid-cols-2 border-t border-ledger/80">
-                <NavLink className="manage-product-action border-l border-ledger/80" to={`/products/${product.id}/edit`}>
+                <NavLink className="manage-product-action border-l border-ledger/80" to={`/products/${product.id}/edit`} state={listOrigin}>
                   <Pencil className="size-4" />
                   ویرایش
                 </NavLink>

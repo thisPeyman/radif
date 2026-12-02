@@ -2,6 +2,7 @@ import { ArrowLeft, BadgeCheck, ClipboardCheck, LoaderCircle, PackageCheck, Send
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router";
 import { ErrorNotice } from "../components";
+import { useListOrigin, useListPosition } from "../listNavigation";
 import { api, customerFormDeadline, deliveryTiming, persianDate, persianDateTime, persianDigits, persianNumber, type Shop, type WorkQueueItem } from "../shared";
 
 const actionCopy = {
@@ -17,6 +18,8 @@ export default function WorkQueuePage({ shop }: { shop: Shop }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const listOrigin = useListOrigin("/work");
+  useListPosition(!loading && !error);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,7 +60,7 @@ export default function WorkQueuePage({ shop }: { shop: Shop }) {
           const timing = item.action === "start_preparing" || item.action === "ship_order" ? deliveryTiming(item.estimatedDeliveryDate) : undefined;
           const deadline = item.action === "remind_customer" ? customerFormDeadline(item.createdAt) : undefined;
           const deadlinePassed = deadline !== undefined && Date.now() >= new Date(deadline).getTime();
-          return <NavLink className="block rounded-[1.5rem] border-r-4 border-saffron bg-white p-4 text-ink no-underline shadow-sm transition hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal" key={item.id} to={`/orders/${item.id}`}>
+          return <NavLink className="block rounded-[1.5rem] border-r-4 border-saffron bg-white p-4 text-ink no-underline shadow-sm transition hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal" key={item.id} to={`/orders/${item.id}`} state={listOrigin}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0"><p className="flex items-center gap-2 text-sm font-black"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-saffron/15 text-ink"><Icon className="size-4" aria-hidden="true" /></span>{copy.title}</p>{!deadlinePassed && <p className="mt-2 text-sm leading-6 text-ink/65">{copy.detail}</p>}</div>
               <ArrowLeft className="mt-1 size-5 shrink-0 text-ink/50" aria-hidden="true" />

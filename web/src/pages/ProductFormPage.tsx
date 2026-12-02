@@ -1,7 +1,8 @@
 import { ArrowRight, Check, ImagePlus, LoaderCircle, ZoomIn } from "lucide-react";
 import Cropper, { type Area } from "react-easy-crop";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { NavLink, useNavigate, useParams } from "react-router";
+import { useListReturn } from "../listNavigation";
 import { ErrorNotice } from "../components";
 import { ApiError, api, normalizeDigits, persianDigits, type Product, type Shop } from "../shared";
 
@@ -143,6 +144,7 @@ export function ImageEditor({ existing, file, onChange, onCroppingChange }: {
 export default function ProductFormPage({ shop, mode }: { shop: Shop; mode: "create" | "edit" }) {
   const { productID } = useParams();
   const navigate = useNavigate();
+  const listReturn = useListReturn();
   const [product, setProduct] = useState<Product>();
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -152,6 +154,12 @@ export default function ProductFormPage({ shop, mode }: { shop: Shop; mode: "cre
   const [pending, setPending] = useState(false);
   const [cropping, setCropping] = useState(false);
   const [error, setError] = useState("");
+  const mounted = useRef(false);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
     if (mode !== "edit") return;
@@ -192,7 +200,9 @@ export default function ProductFormPage({ shop, mode }: { shop: Shop; mode: "cre
     try {
       const path = mode === "create" ? `/api/shops/${shop.id}/products` : `/api/shops/${shop.id}/products/${productID}`;
       await api<Product>(path, { method: mode === "create" ? "POST" : "PATCH", body: form });
-      navigate("/products", { replace: true });
+      if (!mounted.current) return;
+      if (listReturn.path === "/products") navigate(-1);
+      else navigate("/products", { replace: true });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "محصول ذخیره نشد.");
     } finally {
@@ -204,7 +214,7 @@ export default function ProductFormPage({ shop, mode }: { shop: Shop; mode: "cre
   if (mode === "edit" && !product) {
     return (
       <section className="page-content">
-        <NavLink className="mb-5 inline-flex min-h-11 items-center gap-2 font-black text-teal" to="/products">
+        <NavLink className="mb-5 inline-flex min-h-11 items-center gap-2 font-black text-teal" to={listReturn.to ?? "/products"} onClick={listReturn.onClick}>
           <ArrowRight className="size-5" />
           بازگشت به محصول‌ها
         </NavLink>
@@ -214,7 +224,7 @@ export default function ProductFormPage({ shop, mode }: { shop: Shop; mode: "cre
   }
   return (
     <form className="page-content" onSubmit={submit}>
-      <NavLink className="mb-5 inline-flex min-h-11 items-center gap-2 font-black text-teal" to="/products">
+      <NavLink className="mb-5 inline-flex min-h-11 items-center gap-2 font-black text-teal" to={listReturn.to ?? "/products"} onClick={listReturn.onClick}>
         <ArrowRight className="size-5" />
         بازگشت به محصول‌ها
       </NavLink>

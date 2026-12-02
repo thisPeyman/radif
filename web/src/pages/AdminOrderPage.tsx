@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { NavLink, useLocation, useParams } from "react-router";
 import { CopyButton, ErrorNotice } from "../components";
 import DeliveryDateSelect from "../DeliveryDateSelect";
+import { useListReturn } from "../listNavigation";
 import {
   adminStatusLabels,
   api,
@@ -29,6 +30,7 @@ import {
 export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
   const { orderID = "" } = useParams();
   const location = useLocation();
+  const listReturn = useListReturn();
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [received, setReceived] = useState("");
   const [editingPayment, setEditingPayment] = useState(false);
@@ -242,7 +244,12 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
   }
 
   if (loading) return <div className="grid min-h-[65dvh] place-items-center"><LoaderCircle className="size-7 animate-spin text-teal" aria-label="در حال دریافت سفارش" /></div>;
-  if (!order) return <section className="page-content"><ErrorNotice>{error || "سفارش پیدا نشد."}</ErrorNotice></section>;
+  const backLink = (
+    <NavLink className="inline-flex min-h-11 items-center text-sm font-black text-teal" to={listReturn.to ?? `/orders${location.search}`} onClick={listReturn.onClick}>
+      {listReturn.path === "/work" ? "بازگشت به کارها" : "بازگشت به سفارش‌ها"}
+    </NavLink>
+  );
+  if (!order) return <section className="page-content">{backLink}<ErrorNotice>{error || "سفارش پیدا نشد."}</ErrorNotice></section>;
   const finalRequestAllowed = order.customerSubmitted
     && order.receiptUploaded
     && !order.receiptRejectionReason
@@ -265,7 +272,7 @@ export default function AdminOrderPage({ shops }: { shops: Shop[] }) {
 
   return (
     <section className="page-content">
-      <NavLink className="inline-flex min-h-11 items-center text-sm font-black text-teal" to={`/orders${location.search}`}>بازگشت به سفارش‌ها</NavLink>
+      {backLink}
       <p className="page-kicker mt-2">{order.orderCode.replace(/\d/g, (digit) => persianDigits[Number(digit)])} · {order.shop.name}</p>
       <h1 className="page-title">عملیات سفارش</h1>
       <div className="mt-1 flex min-h-11 flex-wrap items-center gap-x-1 text-xs" aria-label="ارسال پیام سفارش">

@@ -1,7 +1,8 @@
 import { ChartColumn, ChevronDown, ClipboardList, Download, ListChecks, Package, Plus, Store, UserRound, X } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
 import { LoadingScreen } from "./components";
+import { ListNavigation, useListReturn } from "./listNavigation";
 import { api, persianNumber, type BeforeInstallPromptEvent, type Me, type Shop } from "./shared";
 
 const OrdersPage = lazy(() => import("./pages/OrdersPage"));
@@ -72,6 +73,7 @@ const navigation = [
 
 function BottomNavigation({ disabled }: { disabled: boolean }) {
   const { pathname } = useLocation();
+  const listReturn = useListReturn();
   return (
     <nav className="bottom-navigation" aria-label="ناوبری اصلی">
       {navigation.map(({ to, label, icon: Icon, paths, primary }) => {
@@ -79,11 +81,14 @@ function BottomNavigation({ disabled }: { disabled: boolean }) {
         return (
           <Link
             key={to}
-            to={to}
+            to={listReturn.path === to ? listReturn.to! : to}
             className={`nav-item ${primary ? "nav-item-primary" : ""} ${active ? "nav-item-active" : ""} ${disabled ? "pointer-events-none opacity-45" : ""}`}
             aria-current={active ? "page" : undefined}
             aria-disabled={disabled}
-            onClick={(event) => { if (disabled) event.preventDefault(); }}
+            onClick={(event) => {
+              if (disabled) event.preventDefault();
+              if (listReturn.path === to) listReturn.onClick(event);
+            }}
           >
             <span className={primary ? "nav-primary-icon" : ""}><Icon className="size-5" strokeWidth={2} aria-hidden="true" /></span>
             <span>{label}</span>
@@ -143,6 +148,18 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
   const [readOnlyMessage, setReadOnlyMessage] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const [positions] = useState(() => new Map<string, { top: number; count: number }>());
+  const selected = me.shops.find((shop) => shop.id === shopID) ?? me.shops[0];
+
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname, selected?.id]);
 
   if (!me.shops.length) {
     return (
@@ -166,7 +183,6 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
     );
   }
 
-  const selected = me.shops.find((shop) => shop.id === shopID) ?? me.shops[0];
   function changeShop(id: number) {
     setShopID(id);
     localStorage.setItem("radif_shop_id", String(id));
@@ -183,6 +199,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
       <ShopSwitcher shops={me.shops} selected={selected} onChange={changeShop} disabled={creating} />
       {selected.subscriptionState === "inactive" ? <aside className="mx-5 mt-4 rounded-2xl bg-error/10 p-3 text-sm font-bold text-error">دوره آزمایشی تمام شده. <a className="underline underline-offset-4" href="https://wa.me/989362507047" target="_blank" rel="noreferrer">فعال‌سازی در واتساپ</a></aside> : selected.subscriptionState === "trial" ? <aside className="mx-5 mt-4 rounded-2xl bg-saffron/15 p-3 text-sm font-bold text-ink">{persianNumber(selected.trialDaysRemaining ?? 0)} روز تا پایان دوره‌ی آزمایشی.</aside> : null}
       {readOnlyMessage && <p className="mx-5 mt-3 text-center text-sm font-bold text-error">برای انجام تغییرات، دسترسی فروشگاه را از واتساپ فعال کنید.</p>}
+      <ListNavigation.Provider value={{ shopID: selected.id, positions }}>
       <main className="pb-[calc(5.5rem+env(safe-area-inset-bottom))]" onSubmitCapture={(event) => { if (selected.subscriptionState === "inactive") { event.preventDefault(); setReadOnlyMessage(true); } }} onClickCapture={(event) => { const button = (event.target as HTMLElement).closest("button"); if (selected.subscriptionState === "inactive" && button && !button.hasAttribute("data-allow-inactive")) { event.preventDefault(); event.stopPropagation(); setReadOnlyMessage(true); } }}>
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
@@ -202,6 +219,7 @@ export default function AdminApp({ me, installPrompt, onInstallDone, onShopUpdat
       </main>
       <InstallPrompt event={installPrompt} onDone={onInstallDone} />
       <BottomNavigation disabled={creating} />
+      </ListNavigation.Provider>
     </div>
   );
 }

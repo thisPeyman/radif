@@ -1,8 +1,11 @@
 import { Archive, ChevronDown, ClipboardList, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { NavLink, useSearchParams } from "react-router";
+import { NavLink, useLocation, useSearchParams } from "react-router";
 import { ErrorNotice } from "../components";
+import { useListOrigin, useListPosition } from "../listNavigation";
 import { adminStatusLabels, api, deliveryTiming, persianDate, persianDigits, persianNumber, relativeAge, statusStyles, type OrderSummary, type Shop } from "../shared";
+
+type OrdersResponse = { orders: OrderSummary[]; hasMore: boolean; activeCount: number; archivedCount: number };
 
 export default function OrdersPage({ shop }: { shop: Shop }) {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -13,7 +16,11 @@ export default function OrdersPage({ shop }: { shop: Shop }) {
   const [activeCount, setActiveCount] = useState<number>();
   const [archivedCount, setArchivedCount] = useState(0);
   const [reload, setReload] = useState(0);
+  const [loadedKey, setLoadedKey] = useState("");
   const listRequest = useRef(0);
+  const { key } = useLocation();
+  const listOrigin = useListOrigin("/orders");
+  const savedCount = useListPosition(!loading && loadedKey === key, orders.length);
   const [params, setParams] = useSearchParams();
   const view = params.get("view") === "archive" ? "archive" : "active";
   const search = params.get("q") ?? "";
@@ -83,13 +90,28 @@ export default function OrdersPage({ shop }: { shop: Shop }) {
     setHasMore(false);
     setActiveCount(undefined);
     setArchivedCount(0);
-    api<{ orders: OrderSummary[]; hasMore: boolean; activeCount: number; archivedCount: number }>(`/api/orders?${orderQuery()}`, { signal: controller.signal })
+    setLoadedKey("");
+
+    async function fetchOrders() {
+      const count = savedCount();
+      const options = { signal: controller.signal };
+      let response = await api<OrdersResponse>(`/api/orders?${orderQuery()}`, options);
+      const rows = [...response.orders];
+      while (response.hasMore && response.orders.length > 0 && rows.length < count) {
+        response = await api<OrdersResponse>(`/api/orders?${orderQuery(rows.length)}`, options);
+        rows.push(...response.orders);
+      }
+      return { ...response, orders: rows };
+    }
+
+    fetchOrders()
       .then((response) => {
         if (request !== listRequest.current) return;
         setOrders(response.orders);
         setHasMore(response.hasMore);
         setActiveCount(response.activeCount);
         setArchivedCount(response.archivedCount);
+        setLoadedKey(key);
       })
       .catch((reason) => {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -98,14 +120,14 @@ export default function OrdersPage({ shop }: { shop: Shop }) {
       })
       .finally(() => { if (!controller.signal.aborted && request === listRequest.current) setLoading(false); });
     return () => { controller.abort(); if (request === listRequest.current) listRequest.current++; };
-  }, [deferredSearch, querySort, shop.id, status, view, reload]);
+  }, [deferredSearch, querySort, shop.id, status, view, reload, key, savedCount]);
 
   async function loadMore() {
     const request = listRequest.current;
     setLoadingMore(true);
     setError("");
     try {
-      const response = await api<{ orders: OrderSummary[]; hasMore: boolean; activeCount: number; archivedCount: number }>(`/api/orders?${orderQuery(orders.length)}`);
+      const response = await api<OrdersResponse>(`/api/orders?${orderQuery(orders.length)}`);
       if (request !== listRequest.current) return;
       setOrders((current) => [...current, ...response.orders]);
       setHasMore(response.hasMore);
@@ -250,6 +272,7 @@ export default function OrdersPage({ shop }: { shop: Shop }) {
                   className={`block rounded-2xl border-r-4 bg-white p-4 text-ink no-underline shadow-sm ${statusStyles[order.status]?.rail ?? "border-ink"}`}
                   key={order.id}
                   to={`/orders/${order.id}${params.toString() ? `?${params}` : ""}`}
+                  state={listOrigin}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-bold text-ink/65">{order.orderCode.replace(/\d/g, (digit) => persianDigits[Number(digit)])} · آخرین تغییر {relativeAge(order.updatedAt)}</p>
@@ -272,6 +295,7 @@ export default function OrdersPage({ shop }: { shop: Shop }) {
                 className={`block rounded-2xl border-r-4 bg-white p-4 text-ink no-underline shadow-sm ${statusStyles[order.status]?.rail ?? "border-ink"}`}
                 key={order.id}
                 to={`/orders/${order.id}${params.toString() ? `?${params}` : ""}`}
+                state={listOrigin}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
